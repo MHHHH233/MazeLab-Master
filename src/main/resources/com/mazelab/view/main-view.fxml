@@ -1,0 +1,454 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import com.mazelab.view.MazeCanvas?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Slider?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.mazelab.controller.MainController"
+            styleClass="root-pane"
+            prefWidth="1320.0" prefHeight="880.0">
+
+    <!-- Top Header Bar -->
+    <top>
+        <HBox styleClass="header-bar">
+            <!-- Title & Subtitle -->
+            <VBox spacing="2">
+                <Label text="MazeLab // Algorithmic Search Command Center" styleClass="header-title" />
+                <Label text="SEARCH PATHFINDING &amp; GRAPH EXPLORATION ENGINE // SQLITE JDBC + FILE SYSTEM INTEGRATED" styleClass="header-subtitle" />
+            </VBox>
+
+            <Region HBox.hgrow="ALWAYS" />
+
+            <!-- Status Indicator & Engine Badges -->
+            <HBox spacing="10" alignment="CENTER_RIGHT">
+                <HBox spacing="6" alignment="CENTER" styleClass="badge">
+                    <Pane styleClass="node-dot, dot-green" />
+                    <Label text="KERNEL ONLINE" styleClass="text-value" />
+                </HBox>
+                <HBox spacing="6" alignment="CENTER" styleClass="badge">
+                    <Pane styleClass="node-dot, dot-cyan" />
+                    <Label text="SQLITE PERSISTENCE ACTIVE" styleClass="text-value" />
+                </HBox>
+            </HBox>
+        </HBox>
+    </top>
+
+    <!-- Left Control Sidebar with Tabbed Workspaces -->
+    <left>
+        <VBox styleClass="sidebar" prefWidth="380.0">
+
+            <!-- Sidebar Mode Navigation Tabs -->
+            <TabPane fx:id="sidebarTabPane" styleClass="sidebar-tab-pane" tabClosingPolicy="UNAVAILABLE">
+
+                <!-- 1. BUILD TAB -->
+                <Tab text="BUILD">
+                    <ScrollPane fitToWidth="true" styleClass="sidebar-scroll" hbarPolicy="NEVER">
+                        <VBox spacing="12" style="-fx-padding: 8 0 8 0;">
+                            <!-- Maze Configuration Card -->
+                            <VBox styleClass="card">
+                                <HBox styleClass="card-header">
+                                    <Pane styleClass="node-dot, dot-orange" />
+                                    <Label text="MAZE ARCHITECTURE" styleClass="card-title" />
+                                </HBox>
+
+                                <!-- Grid Presets -->
+                                <VBox spacing="4">
+                                    <Label text="DIMENSION PRESETS" styleClass="text-label" />
+                                    <HBox spacing="6">
+                                        <Button fx:id="btnPreset15" text="15x15" styleClass="preset-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                        <Button fx:id="btnPreset31" text="31x31" styleClass="preset-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                        <Button fx:id="btnPreset51" text="51x51" styleClass="preset-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                    </HBox>
+                                </VBox>
+
+                                <!-- Custom Dimensions -->
+                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                                        <Label text="ROWS (ODD)" styleClass="text-label" />
+                                        <TextField fx:id="rowsField" promptText="31" />
+                                    </VBox>
+                                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                                        <Label text="COLS (ODD)" styleClass="text-label" />
+                                        <TextField fx:id="colsField" promptText="31" />
+                                    </VBox>
+                                </HBox>
+
+                                <!-- Generation Algorithm -->
+                                <VBox spacing="4">
+                                    <Label text="GENERATION ALGORITHM" styleClass="text-label" />
+                                    <GridPane hgap="6" vgap="6">
+                                        <columnConstraints>
+                                            <ColumnConstraints percentWidth="50" />
+                                            <ColumnConstraints percentWidth="50" />
+                                        </columnConstraints>
+                                        <Button fx:id="btnGenDfs" text="DFS (Backtracking)" styleClass="preset-button" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="0" />
+                                        <Button fx:id="btnGenKruskal" text="Kruskal's MST" styleClass="preset-button" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1" />
+                                        <Button fx:id="btnGenPrim" text="Prim's Radial" styleClass="preset-button" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="0" />
+                                        <Button fx:id="btnGenRecDiv" text="Recursive Division" styleClass="preset-button" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="1" />
+                                    </GridPane>
+                                </VBox>
+
+                                <!-- Seed Configuration -->
+                                <VBox spacing="4">
+                                    <Label text="SEED (NUMERIC OR TEXT)" styleClass="text-label" />
+                                    <HBox spacing="6" alignment="CENTER_LEFT">
+                                        <TextField fx:id="seedField" promptText="e.g. 42 or text" HBox.hgrow="ALWAYS" />
+                                        <Button fx:id="btnRandomSeed" text="Random" styleClass="secondary-button" />
+                                    </HBox>
+                                </VBox>
+
+                                <!-- Pedagogical Scenarios & Braid -->
+                                <VBox spacing="4">
+                                    <Label text="BENCHMARK PRESETS &amp; BRAID" styleClass="text-label" />
+                                    <HBox spacing="6">
+                                        <Button fx:id="btnScenarioTrap" text="Horseshoe" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                        <Button fx:id="btnScenarioArena" text="Open Arena" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                        <Button fx:id="btnBraidMaze" text="Braid Loops" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                    </HBox>
+                                </VBox>
+
+                                <Label fx:id="validationErrorLabel" styleClass="error-label" visible="false" managed="false" />
+
+                                <!-- Primary Generate CTA -->
+                                <Button fx:id="btnGenerate" text="GENERATE MAZE" styleClass="primary-button" maxWidth="Infinity" />
+                            </VBox>
+                        </VBox>
+                    </ScrollPane>
+                </Tab>
+
+                <!-- 2. SOLVE TAB -->
+                <Tab text="SOLVE">
+                    <ScrollPane fitToWidth="true" styleClass="sidebar-scroll" hbarPolicy="NEVER">
+                        <VBox spacing="12" style="-fx-padding: 8 0 8 0;">
+                            <!-- Algorithm Selector Card -->
+                            <VBox styleClass="card">
+                                <HBox styleClass="card-header">
+                                    <Pane styleClass="node-dot, dot-cyan" />
+                                    <Label text="PATHFINDING ALGORITHM" styleClass="card-title" />
+                                </HBox>
+
+                                <fx:define>
+                                    <ToggleGroup fx:id="algorithmGroup" />
+                                </fx:define>
+
+                                <!-- 2-Column Compact Algorithm Chip Grid -->
+                                <GridPane hgap="6" vgap="6">
+                                    <columnConstraints>
+                                        <ColumnConstraints percentWidth="50" />
+                                        <ColumnConstraints percentWidth="50" />
+                                    </columnConstraints>
+                                    <ToggleButton fx:id="btnBfs" text="BFS" toggleGroup="$algorithmGroup" selected="true" styleClass="toggle-button, toggle-bfs" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="0">
+                                        <graphic><Pane styleClass="node-dot, dot-violet" /></graphic>
+                                    </ToggleButton>
+                                    <ToggleButton fx:id="btnDfs" text="DFS" toggleGroup="$algorithmGroup" styleClass="toggle-button, toggle-dfs" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1">
+                                        <graphic><Pane styleClass="node-dot, dot-magenta" /></graphic>
+                                    </ToggleButton>
+                                    <ToggleButton fx:id="btnAStar" text="A* (Manhattan)" toggleGroup="$algorithmGroup" styleClass="toggle-button, toggle-astar" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="0">
+                                        <graphic><Pane styleClass="node-dot, dot-cyan" /></graphic>
+                                    </ToggleButton>
+                                    <ToggleButton fx:id="btnDijkstra" text="Dijkstra" toggleGroup="$algorithmGroup" styleClass="toggle-button, toggle-dijkstra" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="1">
+                                        <graphic><Pane styleClass="node-dot, dot-mint" /></graphic>
+                                    </ToggleButton>
+                                    <ToggleButton fx:id="btnGreedy" text="Greedy Best" toggleGroup="$algorithmGroup" styleClass="toggle-button, toggle-greedy" maxWidth="Infinity" GridPane.rowIndex="2" GridPane.columnIndex="0">
+                                        <graphic><Pane styleClass="node-dot, dot-amber" /></graphic>
+                                    </ToggleButton>
+                                    <ToggleButton fx:id="btnBidirectional" text="Bidirectional" toggleGroup="$algorithmGroup" styleClass="toggle-button, toggle-bidirectional" maxWidth="Infinity" GridPane.rowIndex="2" GridPane.columnIndex="1">
+                                        <graphic><Pane styleClass="node-dot, dot-violet" /></graphic>
+                                    </ToggleButton>
+                                </GridPane>
+
+                                <!-- Contextual Algorithm Intel -->
+                                <VBox spacing="4" style="-fx-padding: 8; -fx-background-color: -color-obsidian; -fx-background-radius: 6; -fx-border-color: -color-charcoal; -fx-border-radius: 6; -fx-border-width: 1;">
+                                    <Label fx:id="algorithmOverviewTitle" text="Breadth-First Search (BFS)" styleClass="card-title" />
+                                    <Label fx:id="algorithmOverviewDesc" text="Guarantees shortest path on unweighted graphs using FIFO queue." wrapText="true" styleClass="text-snow" style="-fx-font-size: 11px;" />
+                                    <HBox spacing="6">
+                                        <Label fx:id="guaranteeBadge" text="OPTIMAL: YES" styleClass="badge" />
+                                        <Label fx:id="dataStructureBadge" text="FIFO QUEUE" styleClass="badge" />
+                                    </HBox>
+                                </VBox>
+                            </VBox>
+
+                            <!-- Playback Controls Card -->
+                            <VBox styleClass="card">
+                                <HBox styleClass="card-header">
+                                    <Pane styleClass="node-dot, dot-orange" />
+                                    <Label text="PLAYBACK &amp; TIMELINE" styleClass="card-title" />
+                                </HBox>
+
+                                <Button fx:id="btnSolvePlay" text="SOLVE &amp; REPLAY" styleClass="primary-button" maxWidth="Infinity" />
+
+                                <HBox spacing="6">
+                                    <Button fx:id="btnReset" text="RESET" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                    <Button fx:id="btnStep" text="STEP" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                    <Button fx:id="btnPlay" text="PLAY" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                    <Button fx:id="btnPause" text="PAUSE" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                </HBox>
+
+                                <!-- Timeline Scrubber -->
+                                <VBox spacing="2">
+                                    <HBox alignment="CENTER_LEFT">
+                                        <Label text="TIMELINE SEEKER" styleClass="text-label" />
+                                        <Region HBox.hgrow="ALWAYS" />
+                                        <Label fx:id="scrubberLabel" text="0 / 0" styleClass="text-value" />
+                                    </HBox>
+                                    <Slider fx:id="timelineSlider" min="0.0" max="100.0" value="0.0" />
+                                </VBox>
+
+                                <!-- Speed Slider -->
+                                <VBox spacing="2">
+                                    <HBox alignment="CENTER_LEFT">
+                                        <Label text="PLAYBACK SPEED" styleClass="text-label" />
+                                        <Region HBox.hgrow="ALWAYS" />
+                                        <Label fx:id="speedLabel" text="20x" styleClass="text-value" />
+                                    </HBox>
+                                    <Slider fx:id="speedSlider" min="1.0" max="100.0" value="20.0" />
+                                </VBox>
+
+                                <ToggleButton fx:id="btnToggleHeatmap" text="RADAR HEATMAP OVERLAY" styleClass="secondary-button" maxWidth="Infinity" />
+
+                                <HBox alignment="CENTER_LEFT" spacing="8">
+                                    <Label fx:id="stepProgressLabel" text="STEP: 0 / 0" styleClass="text-mono, text-steel" />
+                                    <Region HBox.hgrow="ALWAYS" />
+                                    <Label fx:id="playbackStateBadge" text="IDLE" styleClass="badge" />
+                                </HBox>
+
+                                <Button fx:id="btnCompareAll" text="COMPARE ALL 6 ALGORITHMS" styleClass="secondary-button" maxWidth="Infinity" />
+                            </VBox>
+                        </VBox>
+                    </ScrollPane>
+                </Tab>
+
+                <!-- 3. STUDIO TAB (Sandbox & Custom Editing) -->
+                <Tab text="STUDIO">
+                    <ScrollPane fitToWidth="true" styleClass="sidebar-scroll" hbarPolicy="NEVER">
+                        <VBox spacing="12" style="-fx-padding: 8 0 8 0;">
+                            <!-- Sandbox Tool Palette Card -->
+                            <VBox styleClass="card">
+                                <HBox styleClass="card-header">
+                                    <Pane styleClass="node-dot, dot-green" />
+                                    <Label text="CANVAS BRUSH PALETTE" styleClass="card-title" />
+                                </HBox>
+
+                                <Label text="Click or drag on the canvas to paint walls, carve passages, or relocate Start and Goal pins." wrapText="true" styleClass="text-steel" />
+
+                                <fx:define>
+                                    <ToggleGroup fx:id="editModeGroup" />
+                                </fx:define>
+
+                                <GridPane hgap="6" vgap="6">
+                                    <columnConstraints>
+                                        <ColumnConstraints percentWidth="33.3" />
+                                        <ColumnConstraints percentWidth="33.3" />
+                                        <ColumnConstraints percentWidth="33.3" />
+                                    </columnConstraints>
+                                    <ToggleButton fx:id="btnModeView" text="Inspect" toggleGroup="$editModeGroup" selected="true" styleClass="preset-button" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="0" />
+                                    <ToggleButton fx:id="btnModeDrawWall" text="Wall" toggleGroup="$editModeGroup" styleClass="preset-button" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1" />
+                                    <ToggleButton fx:id="btnModeEraseWall" text="Passage" toggleGroup="$editModeGroup" styleClass="preset-button" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="2" />
+                                    <ToggleButton fx:id="btnModeMoveStart" text="Start (S)" toggleGroup="$editModeGroup" styleClass="preset-button" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="0" />
+                                    <ToggleButton fx:id="btnModeMoveGoal" text="Goal (G)" toggleGroup="$editModeGroup" styleClass="preset-button" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="1" />
+                                    <Button fx:id="btnClearWalls" text="Clear" styleClass="secondary-button" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="2" />
+                                </GridPane>
+
+                                <HBox spacing="6">
+                                    <Button fx:id="btnExportAscii" text="Copy ASCII" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                    <Button fx:id="btnExportPng" text="Export PNG" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                </HBox>
+                            </VBox>
+                        </VBox>
+                    </ScrollPane>
+                </Tab>
+
+                <!-- 4. STORAGE TAB (JDBC SQLite & File System) -->
+                <Tab text="STORAGE">
+                    <ScrollPane fitToWidth="true" styleClass="sidebar-scroll" hbarPolicy="NEVER">
+                        <VBox spacing="12" style="-fx-padding: 8 0 8 0;">
+                            <!-- SQLite Database Persistence Card -->
+                            <VBox styleClass="card">
+                                <HBox styleClass="card-header">
+                                    <Pane styleClass="node-dot, dot-mint" />
+                                    <Label text="SQLITE DATABASE PERSISTENCE" styleClass="card-title" />
+                                </HBox>
+
+                                <VBox spacing="4">
+                                    <Label text="SAVE CURRENT MAZE TO DB" styleClass="text-label" />
+                                    <HBox spacing="6">
+                                        <TextField fx:id="saveMazeNameField" promptText="Maze name..." HBox.hgrow="ALWAYS" />
+                                        <Button fx:id="btnSaveToDb" text="Save" styleClass="primary-button" />
+                                    </HBox>
+                                </VBox>
+
+                                <!-- Saved Mazes Explorer -->
+                                <VBox spacing="4">
+                                    <Label text="SAVED MAZES REPOSITORY" styleClass="text-label" />
+                                    <TableView fx:id="savedMazesTable" styleClass="mini-table" prefHeight="130.0">
+                                        <columns>
+                                            <TableColumn fx:id="colMazeName" text="Name" prefWidth="110.0" />
+                                            <TableColumn fx:id="colMazeDimensions" text="Dim" prefWidth="55.0" />
+                                            <TableColumn fx:id="colMazeGenerator" text="Gen" prefWidth="65.0" />
+                                            <TableColumn fx:id="colMazeDate" text="Date" prefWidth="85.0" />
+                                        </columns>
+                                    </TableView>
+                                    <HBox spacing="6">
+                                        <Button fx:id="btnLoadFromDb" text="Load Maze" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                        <Button fx:id="btnDeleteFromDb" text="Delete" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                    </HBox>
+                                </VBox>
+                            </VBox>
+
+                            <!-- System File I/O Card -->
+                            <VBox styleClass="card">
+                                <HBox styleClass="card-header">
+                                    <Pane styleClass="node-dot, dot-amber" />
+                                    <Label text="FILE SYSTEM I/O" styleClass="card-title" />
+                                </HBox>
+
+                                <HBox spacing="6">
+                                    <Button fx:id="btnOpenFile" text="Open (.maze)" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                    <Button fx:id="btnSaveFile" text="Save (.maze)" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                                </HBox>
+                                <Button fx:id="btnExportCsv" text="Export Telemetry CSV" styleClass="secondary-button" maxWidth="Infinity" />
+                            </VBox>
+                        </VBox>
+                    </ScrollPane>
+                </Tab>
+
+            </TabPane>
+
+            <!-- Sticky Execution Metrics HUD (Always Visible) -->
+            <VBox styleClass="card">
+                <HBox styleClass="card-header">
+                    <Pane styleClass="node-dot, dot-green" />
+                    <Label text="EXECUTION METRICS" styleClass="card-title" />
+                </HBox>
+
+                <GridPane hgap="6" vgap="6">
+                    <columnConstraints>
+                        <ColumnConstraints percentWidth="50" />
+                        <ColumnConstraints percentWidth="50" />
+                    </columnConstraints>
+                    <VBox styleClass="metric-chip" GridPane.rowIndex="0" GridPane.columnIndex="0">
+                        <Label text="STATUS" styleClass="metric-label" />
+                        <Label fx:id="metricStatus" text="READY" styleClass="metric-val, metric-val-green" />
+                    </VBox>
+                    <VBox styleClass="metric-chip" GridPane.rowIndex="0" GridPane.columnIndex="1">
+                        <Label text="DURATION" styleClass="metric-label" />
+                        <Label fx:id="metricDuration" text="0.00 ms" styleClass="metric-val" />
+                    </VBox>
+                    <VBox styleClass="metric-chip" GridPane.rowIndex="1" GridPane.columnIndex="0">
+                        <Label text="EXPLORED" styleClass="metric-label" />
+                        <Label fx:id="metricExplored" text="0" styleClass="metric-val, metric-val-cyan" />
+                    </VBox>
+                    <VBox styleClass="metric-chip" GridPane.rowIndex="1" GridPane.columnIndex="1">
+                        <Label text="FRONTIER" styleClass="metric-label" />
+                        <Label fx:id="metricFrontier" text="0" styleClass="metric-val" />
+                    </VBox>
+                    <VBox styleClass="metric-chip" GridPane.rowIndex="2" GridPane.columnIndex="0" GridPane.columnSpan="2">
+                        <Label text="PATH LENGTH" styleClass="metric-label" />
+                        <Label fx:id="metricPathLength" text="0" styleClass="metric-val, metric-val-orange" />
+                    </VBox>
+                </GridPane>
+            </VBox>
+
+            <!-- Compact Inline Visual Legend -->
+            <HBox spacing="8" alignment="CENTER" style="-fx-padding: 6; -fx-background-color: -color-carbon; -fx-background-radius: 6; -fx-border-color: -color-charcoal; -fx-border-radius: 6; -fx-border-width: 1;">
+                <HBox spacing="4" alignment="CENTER">
+                    <Pane styleClass="legend-chip, dot-obsidian" />
+                    <Label text="Wall" styleClass="text-label" />
+                </HBox>
+                <HBox spacing="4" alignment="CENTER">
+                    <Pane styleClass="legend-chip, dot-green" />
+                    <Label text="Start" styleClass="text-label" />
+                </HBox>
+                <HBox spacing="4" alignment="CENTER">
+                    <Pane styleClass="legend-chip, dot-magenta" />
+                    <Label text="Goal" styleClass="text-label" />
+                </HBox>
+                <HBox spacing="4" alignment="CENTER">
+                    <Pane styleClass="legend-chip, dot-cyan" />
+                    <Label text="Frontier" styleClass="text-label" />
+                </HBox>
+                <HBox spacing="4" alignment="CENTER">
+                    <Pane styleClass="legend-chip, dot-orange" />
+                    <Label text="Path" styleClass="text-label" />
+                </HBox>
+            </HBox>
+
+        </VBox>
+    </left>
+
+    <!-- Center Viewport (Tabs for Maze Canvas, Comparison Dashboard, and Database Explorer) -->
+    <center>
+        <TabPane fx:id="mainTabPane" styleClass="tab-pane" tabClosingPolicy="UNAVAILABLE">
+            <!-- Tab 1: Maze Viewport -->
+            <Tab fx:id="tabMaze" text="MAZE VIEWPORT">
+                <StackPane fx:id="canvasContainer" styleClass="canvas-viewport">
+                    <MazeCanvas fx:id="mazeCanvas" />
+                </StackPane>
+            </Tab>
+
+            <!-- Tab 2: Comparison Dashboard -->
+            <Tab fx:id="tabComparison" text="COMPARISON DASHBOARD">
+                <StackPane fx:id="comparisonContainer" styleClass="canvas-viewport" />
+            </Tab>
+
+            <!-- Tab 3: SQLite Database Telemetry -->
+            <Tab fx:id="tabDatabase" text="DATABASE TELEMETRY">
+                <VBox spacing="16" style="-fx-padding: 20; -fx-background-color: -color-abyss;">
+                    <HBox alignment="CENTER_LEFT" spacing="12">
+                        <VBox spacing="2">
+                            <Label text="SQLITE EXECUTION TELEMETRY LOGS" styleClass="header-title" />
+                            <Label text="Persistent search metrics captured automatically via JDBC" styleClass="text-steel" />
+                        </VBox>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button fx:id="btnClearLogs" text="Clear Log History" styleClass="secondary-button" />
+                    </HBox>
+                    <TableView fx:id="executionLogsTable" styleClass="comparison-table" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colLogId" text="ID" prefWidth="50.0" />
+                            <TableColumn fx:id="colLogAlgo" text="Algorithm" prefWidth="180.0" />
+                            <TableColumn fx:id="colLogExplored" text="Explored Nodes" prefWidth="120.0" />
+                            <TableColumn fx:id="colLogFrontier" text="Frontier" prefWidth="100.0" />
+                            <TableColumn fx:id="colLogLength" text="Path Length" prefWidth="100.0" />
+                            <TableColumn fx:id="colLogDuration" text="Duration (ms)" prefWidth="110.0" />
+                            <TableColumn fx:id="colLogFound" text="Solved" prefWidth="80.0" />
+                            <TableColumn fx:id="colLogDate" text="Executed At" prefWidth="180.0" />
+                        </columns>
+                    </TableView>
+                </VBox>
+            </Tab>
+        </TabPane>
+    </center>
+
+    <!-- Bottom Status & Telemetry Bar -->
+    <bottom>
+        <HBox styleClass="footer-bar">
+            <Label fx:id="statusLabel" text="SYSTEM READY // MAZE ENGINE INITIALIZED" styleClass="text-mono, text-snow" />
+            <ProgressBar fx:id="taskProgressBar" prefWidth="120" visible="false" managed="false" />
+            <Region HBox.hgrow="ALWAYS" />
+            <Label fx:id="mazeInfoLabel" text="31x31 Grid | Seed 42 | Start (1,1) | Goal (29,29)" styleClass="text-mono, text-steel" />
+        </HBox>
+    </bottom>
+
+</BorderPane>

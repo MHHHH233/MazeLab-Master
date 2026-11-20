@@ -1,0 +1,788 @@
+/* ==========================================================================
+   MAZELAB // Algorithmic Search Command Center
+   Design System Stylesheet matching DESIGN.md (Axelar Dark Theme)
+   ========================================================================== */
+
+/* --- Root & Global Variables --- */
+.root {
+    /* Color Palette */
+    -color-abyss: #04070a;
+    -color-void: #000000;
+    -color-carbon: #090c0f;
+    -color-obsidian: #0f1214;
+    -color-charcoal: #1a1d1f;
+    -color-steel: #676f7a;
+    -color-snow: #f0f5fa;
+    -color-white: #ffffff;
+    
+    /* Chromatic Authority Accent */
+    -color-signal-orange: #ff6314;
+    -color-signal-orange-hover: #ff7a33;
+    -color-signal-orange-pressed: #e05510;
+
+    /* Node Accent Indicators */
+    -color-node-green: #33ffac;
+    -color-node-cyan: #16c4ff;
+    -color-node-magenta: #ff2ad4;
+    -color-node-violet: #5b76ff;
+    -color-deep-slate: #1a2634;
+
+    /* Default Background & Text */
+    -fx-background-color: -color-abyss;
+    -fx-font-family: 'Inter', 'Segoe UI', -apple-system, sans-serif;
+    -fx-font-size: 13px;
+    -fx-text-fill: -color-snow;
+}
+
+/* --- Layout Containers --- */
+.root-pane {
+    -fx-background-color: -color-abyss;
+}
+
+.header-bar {
+    -fx-background-color: linear-gradient(to bottom, #111519, -color-obsidian);
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 12 24 12 24;
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 16;
+}
+
+.header-title {
+    -fx-font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-white;
+    -fx-letter-spacing: 0.6px;
+}
+
+.header-subtitle {
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-font-size: 11px;
+    -fx-text-fill: -color-steel;
+    -fx-letter-spacing: 0.3px;
+}
+
+.footer-bar {
+    -fx-background-color: linear-gradient(to top, #111519, -color-obsidian);
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 9 20 9 20;
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 16;
+}
+
+.sidebar-scroll {
+    -fx-background-color: -color-abyss;
+    -fx-background: -color-abyss;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.sidebar-scroll > .viewport {
+    -fx-background-color: -color-abyss;
+}
+
+.sidebar {
+    -fx-background-color: -color-abyss;
+    -fx-padding: 16 12 16 16;
+    -fx-spacing: 14;
+    -fx-pref-width: 370;
+}
+
+/* --- Cards (Tonal Elevation Step 1) --- */
+.card {
+    -fx-background-color: -color-carbon;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 15;
+    -fx-spacing: 12;
+}
+
+.card:hover {
+    -fx-border-color: #28303a;
+}
+
+.card-header {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 8;
+}
+
+.card-title {
+    -fx-font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-snow;
+    -fx-letter-spacing: 0.8px;
+}
+
+/* --- Typography Helpers --- */
+.text-snow {
+    -fx-text-fill: -color-snow;
+}
+
+.text-steel {
+    -fx-text-fill: -color-steel;
+}
+
+.text-mono {
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+}
+
+.text-label {
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-font-size: 11px;
+    -fx-text-fill: -color-steel;
+}
+
+.text-value {
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-font-size: 12px;
+    -fx-text-fill: -color-snow;
+}
+
+.error-label {
+    -fx-font-family: 'Inter', 'Segoe UI', sans-serif;
+    -fx-font-size: 11px;
+    -fx-text-fill: #ff4d6d;
+    -fx-wrap-text: true;
+}
+
+/* --- Buttons (24px Pill Geometry) --- */
+.button {
+    -fx-font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 24;
+    -fx-border-radius: 24;
+    -fx-cursor: hand;
+    -fx-padding: 7 16 7 16;
+    -fx-alignment: CENTER;
+}
+
+/* Primary CTA Button (Signal Orange Filled) */
+.primary-button {
+    -fx-background-color: -color-signal-orange;
+    -fx-text-fill: -color-white;
+    -fx-border-width: 0;
+    -fx-padding: 10 24 10 24;
+    -fx-font-size: 13px;
+    -fx-letter-spacing: 0.5px;
+}
+
+.primary-button:hover {
+    -fx-background-color: -color-signal-orange-hover;
+}
+
+.primary-button:pressed {
+    -fx-background-color: -color-signal-orange-pressed;
+}
+
+/* Secondary / Ghost Button (Obsidian Fill, 1px Charcoal Border) */
+.secondary-button {
+    -fx-background-color: -color-obsidian;
+    -fx-text-fill: -color-snow;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+}
+
+.secondary-button:hover {
+    -fx-background-color: -color-charcoal;
+    -fx-border-color: -color-steel;
+    -fx-text-fill: -color-white;
+}
+
+.secondary-button:pressed {
+    -fx-background-color: -color-carbon;
+}
+
+/* Preset Buttons (Compact Pill) */
+.preset-button {
+    -fx-background-color: -color-obsidian;
+    -fx-text-fill: -color-snow;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-padding: 5 12 5 12;
+    -fx-font-size: 11px;
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+}
+
+.preset-button:hover {
+    -fx-background-color: -color-charcoal;
+    -fx-border-color: -color-steel;
+    -fx-text-fill: -color-white;
+}
+
+/* --- Toggle Buttons (Algorithm Selectors) --- */
+.toggle-button {
+    -fx-background-color: -color-obsidian;
+    -fx-text-fill: -color-snow;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-background-radius: 20;
+    -fx-border-radius: 20;
+    -fx-padding: 8 14 8 14;
+    -fx-font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.toggle-button:hover {
+    -fx-background-color: -color-charcoal;
+    -fx-border-color: -color-steel;
+}
+
+.toggle-button:selected {
+    -fx-background-color: -color-charcoal;
+    -fx-border-color: -color-signal-orange;
+    -fx-text-fill: -color-white;
+}
+
+/* Algorithm-specific toggle accents */
+.toggle-bfs:selected {
+    -fx-border-color: -color-node-violet;
+    -fx-text-fill: -color-white;
+}
+
+.toggle-dfs:selected {
+    -fx-border-color: -color-node-magenta;
+    -fx-text-fill: -color-white;
+}
+
+.toggle-astar:selected {
+    -fx-border-color: -color-node-cyan;
+    -fx-text-fill: -color-white;
+}
+
+.toggle-dijkstra:selected {
+    -fx-border-color: #00e5a3;
+    -fx-text-fill: -color-white;
+}
+
+.toggle-greedy:selected {
+    -fx-border-color: #ffb020;
+    -fx-text-fill: -color-white;
+}
+
+.toggle-bidirectional:selected {
+    -fx-border-color: #b366ff;
+    -fx-text-fill: -color-white;
+}
+
+.dot-mint {
+    -fx-background-color: #00e5a3;
+}
+
+.dot-amber {
+    -fx-background-color: #ffb020;
+}
+
+/* --- Form Fields (TextField) --- */
+.text-field {
+    -fx-background-color: -color-obsidian;
+    -fx-text-fill: -color-snow;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 6 10 6 10;
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-font-size: 12px;
+    -fx-prompt-text-fill: -color-steel;
+}
+
+.text-field:focused {
+    -fx-border-color: -color-signal-orange;
+    -fx-background-color: -color-obsidian;
+}
+
+/* --- Badges & Node Status Indicators --- */
+.badge {
+    -fx-background-color: -color-obsidian;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-background-radius: 100;
+    -fx-border-radius: 100;
+    -fx-padding: 3 10 3 10;
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-font-size: 10px;
+    -fx-text-fill: -color-steel;
+    -fx-alignment: CENTER;
+}
+
+.version-badge {
+    -fx-background-color: -color-charcoal;
+    -fx-border-color: -color-steel;
+    -fx-border-width: 1;
+    -fx-background-radius: 100;
+    -fx-border-radius: 100;
+    -fx-padding: 3 8 3 8;
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-snow;
+}
+
+/* Circular Node Dots (8px) */
+.node-dot {
+    -fx-min-width: 8;
+    -fx-min-height: 8;
+    -fx-max-width: 8;
+    -fx-max-height: 8;
+    -fx-background-radius: 50%;
+}
+
+.dot-green {
+    -fx-background-color: -color-node-green;
+}
+
+.dot-cyan {
+    -fx-background-color: -color-node-cyan;
+}
+
+.dot-magenta {
+    -fx-background-color: -color-node-magenta;
+}
+
+.dot-violet {
+    -fx-background-color: -color-node-violet;
+}
+
+.dot-orange {
+    -fx-background-color: -color-signal-orange;
+}
+
+.dot-charcoal {
+    -fx-background-color: -color-charcoal;
+}
+
+.dot-slate {
+    -fx-background-color: -color-deep-slate;
+}
+
+.dot-obsidian {
+    -fx-background-color: -color-obsidian;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-border-radius: 50%;
+}
+
+/* Visual Legend Color Chip */
+.legend-chip {
+    -fx-min-width: 12;
+    -fx-min-height: 12;
+    -fx-max-width: 12;
+    -fx-max-height: 12;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+}
+
+/* --- Viewport & Canvas Container --- */
+.canvas-viewport {
+    -fx-background-color: -color-abyss;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-padding: 4;
+    -fx-alignment: CENTER;
+}
+
+/* --- ScrollBars --- */
+.scroll-bar:vertical, .scroll-bar:horizontal {
+    -fx-background-color: -color-abyss;
+}
+
+.scroll-bar:vertical .thumb, .scroll-bar:horizontal .thumb {
+    -fx-background-color: -color-charcoal;
+    -fx-background-radius: 4;
+}
+
+.scroll-bar:vertical .thumb:hover, .scroll-bar:horizontal .thumb:hover {
+    -fx-background-color: -color-steel;
+}
+
+.scroll-bar .increment-button, .scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow {
+    -fx-shape: " ";
+    -fx-padding: 0;
+}
+
+/* --- TabPane (Dark Command Center) --- */
+.tab-pane {
+    -fx-tab-min-height: 36px;
+    -fx-tab-max-height: 36px;
+    -fx-background-color: -color-abyss;
+}
+
+.tab-pane .tab-header-area {
+    -fx-padding: 0 16 0 16;
+}
+
+.tab-pane .tab-header-background {
+    -fx-background-color: -color-obsidian;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 0 0 1 0;
+}
+
+.tab-pane .tab {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-padding: 6 18 6 18;
+    -fx-cursor: hand;
+}
+
+.tab-pane .tab:selected {
+    -fx-background-color: -color-carbon;
+    -fx-border-color: -color-signal-orange;
+    -fx-border-width: 0 0 2 0;
+}
+
+.tab-pane .tab .tab-label {
+    -fx-font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-steel;
+}
+
+.tab-pane .tab:selected .tab-label {
+    -fx-text-fill: -color-white;
+}
+
+.tab-pane .tab:hover .tab-label {
+    -fx-text-fill: -color-snow;
+}
+
+/* --- Speed Slider (24px Pill Accent) --- */
+.slider .track {
+    -fx-background-color: -color-obsidian;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-background-radius: 24;
+    -fx-pref-height: 6;
+}
+
+.slider .thumb {
+    -fx-background-color: -color-signal-orange;
+    -fx-background-radius: 50%;
+    -fx-pref-width: 14;
+    -fx-pref-height: 14;
+    -fx-cursor: hand;
+}
+
+.slider .thumb:hover {
+    -fx-background-color: -color-signal-orange-hover;
+}
+
+/* --- Benchmark TableView --- */
+.comparison-table {
+    -fx-background-color: -color-carbon;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+}
+
+.comparison-table .column-header-background {
+    -fx-background-color: -color-obsidian;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 0 0 1 0;
+}
+
+.comparison-table .column-header {
+    -fx-background-color: transparent;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 8 10 8 10;
+}
+
+.comparison-table .column-header .label {
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-steel;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.comparison-table .table-row-cell {
+    -fx-background-color: -color-carbon;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 0 0 1 0;
+    -fx-cell-size: 32px;
+}
+
+.comparison-table .table-row-cell:odd {
+    -fx-background-color: #0c0f12;
+}
+
+.comparison-table .table-row-cell:hover {
+    -fx-background-color: -color-obsidian;
+}
+
+.comparison-table .table-row-cell:selected {
+    -fx-background-color: -color-charcoal;
+}
+
+.comparison-table .table-cell {
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-font-size: 12px;
+    -fx-text-fill: -color-snow;
+    -fx-padding: 4 10 4 10;
+    -fx-alignment: CENTER_LEFT;
+}
+
+/* --- Comparative BarChart --- */
+.mazelab-chart {
+    -fx-background-color: -color-carbon;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 8;
+}
+
+.mazelab-chart .chart-plot-background {
+    -fx-background-color: -color-abyss;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+}
+
+.mazelab-chart .chart-vertical-grid-lines {
+    -fx-stroke: transparent;
+}
+
+.mazelab-chart .chart-horizontal-grid-lines {
+    -fx-stroke: #14171a;
+    -fx-stroke-dash-array: 2 4;
+}
+
+.mazelab-chart .axis {
+    -fx-tick-label-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-tick-label-font-size: 11px;
+    -fx-tick-label-fill: -color-steel;
+}
+
+.mazelab-chart .axis-label {
+    -fx-font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-steel;
+}
+
+.mazelab-chart .axis-tick-mark {
+    -fx-stroke: -color-charcoal;
+}
+
+/* Algorithm Bar Colors */
+.chart-bar.bar-bfs {
+    -fx-bar-fill: -color-node-violet;
+}
+
+.chart-bar.bar-dfs {
+    -fx-bar-fill: -color-node-magenta;
+}
+
+.chart-bar.bar-astar {
+    -fx-bar-fill: -color-node-cyan;
+}
+
+/* --- Playback & Telemetry Controls --- */
+.playback-bar {
+    -fx-background-color: -color-obsidian;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 8 16 8 16;
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 12;
+}
+
+.icon-button {
+    -fx-background-color: -color-obsidian;
+    -fx-text-fill: -color-snow;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-background-radius: 24;
+    -fx-border-radius: 24;
+    -fx-font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+    -fx-font-size: 12px;
+    -fx-padding: 6 12 6 12;
+    -fx-cursor: hand;
+}
+
+.icon-button:hover {
+    -fx-background-color: -color-charcoal;
+    -fx-border-color: -color-steel;
+    -fx-text-fill: -color-white;
+}
+
+.icon-button:pressed {
+    -fx-background-color: -color-carbon;
+}
+
+.metric-grid {
+    -fx-hgap: 8;
+    -fx-vgap: 8;
+}
+
+.metric-chip {
+    -fx-background-color: #070a0d;
+    -fx-border-color: #151a20;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 7 10 7 10;
+    -fx-spacing: 3;
+}
+
+.metric-chip:hover {
+    -fx-border-color: #242c36;
+}
+
+.metric-label {
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-steel;
+    -fx-letter-spacing: 0.8px;
+}
+
+.metric-val {
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-snow;
+}
+
+.metric-val-orange {
+    -fx-text-fill: -color-signal-orange;
+}
+
+.metric-val-green {
+    -fx-text-fill: -color-node-green;
+}
+
+.metric-val-cyan {
+    -fx-text-fill: -color-node-cyan;
+}
+
+/* --- Sidebar Mode TabPane (Pro Segmented Workspace Control) --- */
+.sidebar-tab-pane {
+    -fx-tab-min-height: 32px;
+    -fx-tab-max-height: 32px;
+    -fx-background-color: transparent;
+}
+
+.sidebar-tab-pane .tab-header-area {
+    -fx-padding: 0 0 10 0;
+}
+
+.sidebar-tab-pane .tab-header-background {
+    -fx-background-color: -color-obsidian;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+}
+
+.sidebar-tab-pane .tab {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 5 12 5 12;
+    -fx-cursor: hand;
+}
+
+.sidebar-tab-pane .tab:selected {
+    -fx-background-color: #19202a;
+    -fx-border-color: -color-signal-orange;
+    -fx-border-width: 1;
+}
+
+.sidebar-tab-pane .tab .tab-label {
+    -fx-font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-steel;
+    -fx-letter-spacing: 0.5px;
+}
+
+.sidebar-tab-pane .tab:selected .tab-label {
+    -fx-text-fill: -color-white;
+}
+
+.sidebar-tab-pane .tab:hover .tab-label {
+    -fx-text-fill: -color-snow;
+}
+
+/* Compact Chip Buttons */
+.chip-button {
+    -fx-background-color: -color-obsidian;
+    -fx-text-fill: -color-snow;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 6 10 6 10;
+    -fx-font-family: 'DM Mono', 'Consolas', monospace;
+    -fx-font-size: 11px;
+    -fx-cursor: hand;
+}
+
+.chip-button:hover {
+    -fx-background-color: -color-charcoal;
+    -fx-border-color: -color-steel;
+}
+
+.chip-button:selected {
+    -fx-background-color: -color-carbon;
+    -fx-border-color: -color-signal-orange;
+    -fx-text-fill: -color-white;
+}
+
+/* Mini Table for Sidebar */
+.mini-table {
+    -fx-background-color: -color-carbon;
+    -fx-border-color: -color-charcoal;
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-font-size: 11px;
+}
+
+.mini-table .column-header-background {
+    -fx-background-color: -color-obsidian;
+}
+
+.mini-table .column-header {
+    -fx-background-color: -color-obsidian;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 6 4 6;
+}
+
+.mini-table .table-row-cell {
+    -fx-background-color: -color-carbon;
+    -fx-border-color: transparent transparent -color-charcoal transparent;
+    -fx-padding: 3 6 3 6;
+}
+
+.mini-table .table-row-cell:filled:hover {
+    -fx-background-color: -color-charcoal;
+    -fx-cursor: hand;
+}
+
+.mini-table .table-row-cell:filled:selected {
+    -fx-background-color: -color-deep-slate;
+}
+
