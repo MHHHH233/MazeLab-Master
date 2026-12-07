@@ -1,640 +1,259 @@
-# MazeLab — Technical & Architectural Reference Manual
+# MazeLab — Technical Manual
 
-> **Comprehensive Technical Specification & Engineering Manual**  
-> Covering the Java 17 Engine, Discrete Graph Traversal Mathematics, Embedded SQLite JDBC Persistence, System File I/O Architecture, and Axelar Command-Center UI/UX System.
+MazeLab is a Java 17 and JavaFX desktop lab for classical graph search. It generates editable mazes, solves them with six algorithms, and replays the cells each algorithm queued and explored. Use this manual to run a demo, explain the search rules, and trace a run through the Java code.
 
----
+## Contents
 
-## Table of Contents
+1. [Run MazeLab and try a comparison](#1-run-mazelab-and-try-a-comparison)
+2. [Java architecture and data model](#2-java-architecture-and-data-model)
+3. [Maze generation](#3-maze-generation)
+4. [The six search algorithms](#4-the-six-search-algorithms)
+5. [Background work, replay, and rendering](#5-background-work-replay-and-rendering)
+6. [SQLite and file formats](#6-sqlite-and-file-formats)
+7. [Tests and verification](#7-tests-and-verification)
 
-1. [Executive Overview & Architectural Philosophy](#1-executive-overview--architectural-philosophy)
-2. [Modern Java 17 Core Architecture & Language Idioms](#2-modern-java-17-core-architecture--language-idioms)
-   - [Immutable Records as Domain Building Blocks](#immutable-records-as-domain-building-blocks)
-   - [Sealed Contracts & Polymorphic Interfaces](#sealed-contracts--polymorphic-interfaces)
-   - [High-Performance Data Structures & Memory Layout](#high-performance-data-structures--memory-layout)
-   - [Monotonic Profiling & Nanosecond Clocks](#monotonic-profiling--nanosecond-clocks)
-   - [Concurrency, Task Scheduling & Headless Thread Safety](#concurrency-task-scheduling--headless-thread-safety)
-3. [Maze Generation Mechanics & Graph Theory](#3-maze-generation-mechanics--graph-theory)
-   - [Iterative Randomized DFS (Explicit Heap Stack)](#iterative-randomized-dfs-explicit-heap-stack)
-   - [Randomized Kruskal's MST (Disjoint Set Union / Union-Find)](#randomized-kruskals-mst-disjoint-set-union--union-find)
-   - [Randomized Prim's Algorithm (Frontier Expansion)](#randomized-prims-algorithm-frontier-expansion)
-   - [Recursive Division (Binary Space Partitioning)](#recursive-division-binary-space-partitioning)
-   - [Braid Maze Topology & Dead-End Elimination](#braid-maze-topology--dead-end-elimination)
-4. [Pathfinding Algorithms: Mathematics & Mechanics](#4-pathfinding-algorithms-mathematics--mechanics)
-   - [Breadth-First Search (BFS)](#breadth-first-search-bfs)
-   - [Depth-First Search (DFS)](#depth-first-search-dfs)
-   - [A* Search (Manhattan Admissible Heuristic)](#a-search-manhattan-admissible-heuristic)
-   - [Dijkstra's Algorithm (Uniform Cost Search)](#dijkstras-algorithm-uniform-cost-search)
-   - [Greedy Best-First Search & The Local Minima Trap](#greedy-best-first-search--the-local-minima-trap)
-   - [Bidirectional BFS & Search Space Reduction](#bidirectional-bfs--search-space-reduction)
-   - [Mathematical Optimality Parity Theorems](#mathematical-optimality-parity-theorems)
-5. [Event-Driven Playback Engine & Canvas Rendering](#5-event-driven-playback-engine--canvas-rendering)
-   - [Decoupled Trace-and-Replay Pattern](#decoupled-trace-and-replay-pattern)
-   - [Playback State Machine](#playback-state-machine)
-   - [Precision Timeline Seeker & Bidirectional Scrubbing](#precision-timeline-seeker--bidirectional-scrubbing)
-   - [Radar Heatmap Visualization](#radar-heatmap-visualization)
-   - [Canvas Geometry & Integer Pixel Snapping](#canvas-geometry--integer-pixel-snapping)
-6. [Embedded SQLite Database Persistence (JDBC Layer)](#6-embedded-sqlite-database-persistence-jdbc-layer)
-   - [DatabaseManager & Connection Lifecycle](#databasemanager--connection-lifecycle)
-   - [Data Access Object (DAO) Pattern](#data-access-object-dao-pattern)
-   - [Schema Definition & Automated Migrations](#schema-definition--automated-migrations)
-   - [SQL Aggregation & Statistical Telemetry](#sql-aggregation--statistical-telemetry)
-7. [System File I/O Engine](#7-system-file-io-engine)
-   - [ASCII Serialization & Native `.maze` File Format](#ascii-serialization--native-maze-file-format)
-   - [High-Resolution PNG Canvas Snapshots](#high-resolution-png-canvas-snapshots)
-   - [RFC-4180 Benchmark CSV Telemetry Export](#rfc-4180-benchmark-csv-telemetry-export)
-8. [Command-Center UI/UX Design System](#8-command-center-uiux-design-system)
-   - [4-Tab Workflow Organization](#4-tab-workflow-organization)
-   - [Persistent Execution Metrics HUD](#persistent-execution-metrics-hud)
-   - [Axelar Dark Palette & CSS Tokens](#axelar-dark-palette--css-tokens)
-9. [Test Suite Architecture & Verification Strategy](#9-test-suite-architecture--verification-strategy)
-   - [Headless JavaFX Bootstrapping](#headless-javafx-bootstrapping)
-   - [Taguchi Combinatorial Matrix & Invariant Testing](#taguchi-combinatorial-matrix--invariant-testing)
+## 1. Run MazeLab and try a comparison
 
----
+On a new PC, install Git, JDK 17, and Maven. Then follow the [README setup commands](README.md#prerequisites--toolchain-setup) to check your installation, clone the repository, and start the app.
 
-## 1. Executive Overview & Architectural Philosophy
+| Command from the project folder | Purpose |
+| --- | --- |
+| `mvn javafx:run` | Open MazeLab |
+| `mvn test` | Run the test suite |
+| `mvn package` | Build the project JAR in `target` |
 
-**MazeLab** is designed from first principles with a strict **two-tier decoupled architecture**:
+### First run
 
-```
-+=============================================================================+
-|                       MAZELAB APPLICATION TOPOLOGY                          |
-+=============================================================================+
-|                                                                             |
-|   +---------------------------------------------------------------------+   |
-|   |         PRESENTATION LAYER (JavaFX 17+ / FXML / CSS Engine)         |   |
-|   |                                                                     |   |
-|   |   +--------------------+     +-------------------+     +---------+  |   |
-|   |   |   MainController   |<--->|PlaybackController|<--->|MazeCanv.|  |   |
-|   |   +---------+----------+     +-------------------+     +---------+  |   |
-|   |             |                                                       |   |
-|   |             | Non-blocking worker threads (javafx.concurrent.Task)  |   |
-|   |             v                                                       |   |
-|   |   +--------------------+     +--------------------+                 |   |
-|   |   |   MazeDao (JDBC)   |     | SystemFileManager  |                 |   |
-|   |   +---------+----------+     +---------+----------+                 |   |
-|   +-------------|--------------------------|----------------------------+   |
-|                 |                          |                                |
-|                 | Pure Data Transfers      | Pure Data Transfers            |
-|                 v                          v                                |
-|   +---------------------------------------------------------------------+   |
-|   |             DOMAIN & ENGINE LAYER (Pure Headless Java 17)           |   |
-|   |                                                                     |   |
-|   |   - Position / CellType / Maze (Immutable Records & Grid Primitives)|   |
-|   |   - MazeGenerator: DFS, Kruskal, Prim, Recursive Division           |   |
-|   |   - MazeSolver: BFS, DFS, A*, Dijkstra, Greedy, Bidirectional BFS   |   |
-|   |   - SearchEvent & SearchResult (Immutable Traversal Telemetry)      |   |
-|   +---------------------------------------------------------------------+   |
-|                                                                             |
-+=============================================================================+
+1. The app opens a 31 × 31 maze generated with Randomized DFS and seed 42. Leave **Breadth-First Search** selected and choose **Run search** above the maze.
+2. Below the maze, use **Pause**, **Step**, **Rewind**, or the **Timeline**. Drag the timeline or focus it and use the arrow keys to seek. **Heatmap** colors explored cells by the order in which they were explored. **Speed** displays the target number of replay events per second.
+3. Open **Build → Horseshoe** and choose **Compare all 6** above the maze. Read the path-length and exploration columns together. Try the same comparison on **Open Arena** or use **Braid Loops** on a generated maze to introduce alternative routes.
+4. For a no-path example, use **Studio → Wall** to block every passage around the start, then run the search again. The metrics and footer both report **No path**. You can still replay the cells the solver reached.
+
+| Where | Controls |
+| --- | --- |
+| Maze view | Select an algorithm, run it, compare all six, or control replay |
+| Build | Set the size and seed, choose a generator, load a scenario, or braid a maze |
+| Solve | Read how the selected algorithm chooses cells and whether it guarantees the shortest route |
+| Studio | Draw walls, carve passages, move pins, copy ASCII, or export a PNG  |
+| Storage | Save or load a database maze, open or save a `.maze` file, or export CSV |
+| Comparison Dashboard | Read the six results, the explored-cells chart, and expandable single-run timing |
+| Database Telemetry | Read persisted run logs |
+
+### Read the metrics
+
+- **Path length** counts moves. A route containing six positions took five moves. The display uses a dash when a search finds no route.
+- **Vs BFS** subtracts the BFS route length from the row's route length for the same maze and pins. `0` means equal length and `+4` means four extra moves. A dash means a route or a successful BFS baseline is unavailable.
+- **Explored** counts cell expansions. **Queued** counts additions to the frontier, including stack and priority-queue insertions. These are separate measures of work. Frontier additions can include repeated entries, so the count can exceed the number of distinct cells discovered.
+- **Time** measures one solver invocation, including trace recording and path reconstruction where applicable. JVM warm-up, scheduling, and garbage collection can affect small measurements. Compare path length and exploration first, and repeat timings if the difference matters.
+
+Changing the maze clears the current replay and comparison. Changing only the algorithm clears the single-run replay and keeps the comparison for the same maze.
+
+## 2. Java architecture and data model
+
+```text
+JavaFX controls (FXML + CSS)
+         |
+    MainController -------> SQLite DAOs / file I/O
+         |
+    JavaFX Task -------> MazeGenerator or MazeSolver (pure Java)
+         |                           |
+         |                     SearchResult
+         v                           |
+   PlaybackController <------ SearchEvent list
+         |
+      MazeCanvas
 ```
 
-### Key Engineering Invariants
-1. **Zero UI Leaks in the Domain**: The graph models, generators, solvers, and persistence entities have **zero references** to `javafx.*` classes. They run 100% headlessly on any standard Java 17+ JVM.
-2. **Deterministic Reproducibility**: Given the same grid dimensions and integer seed, maze generators generate bit-exact, identical grid configurations.
-3. **Sub-Millisecond Profiling**: Algorithmic benchmarking uses monotonic high-precision system clocks (`System.nanoTime()`) rather than wall-clock time, isolating traversal logic from garbage collection and UI overhead.
-4. **Offline Replay Invariance**: Solvers solve the maze in background threads in fractions of a millisecond and emit an ordered event stream (`SearchEvent`). The UI replays this trace offline at human-readable speeds (1x to 100x) without freezing the user interface.
+| Component | Responsibility |
+| --- | --- |
+| [Main.java](src/main/java/com/mazelab/Main.java) | Loads FXML and CSS, creates the scene, and sets the stage size |
+| [MainController.java](src/main/java/com/mazelab/controller/MainController.java) | Wires controls and manages the active maze, run, and comparison |
+| [Maze.java](src/main/java/com/mazelab/model/Maze.java) | Stores the grid and endpoint positions, validates its shape, and provides snapshots for edits |
+| [MazeGenerator.java](src/main/java/com/mazelab/generator/MazeGenerator.java) and [MazeSolver.java](src/main/java/com/mazelab/solver/MazeSolver.java) | Define the generator and solver interfaces |
+| [SearchResult.java](src/main/java/com/mazelab/solver/SearchResult.java) and [SearchEvent.java](src/main/java/com/mazelab/event/SearchEvent.java) | Carry a search outcome and its ordered trace |
+| [PlaybackController.java](src/main/java/com/mazelab/controller/PlaybackController.java) and [MazeCanvas.java](src/main/java/com/mazelab/view/MazeCanvas.java) | Replay the trace and draw the maze, explored cells, frontier, and solution |
+| [ComparisonChartView.java](src/main/java/com/mazelab/view/ComparisonChartView.java) | Builds comparison rows and charts from the results |
 
----
+### Quick definitions with examples
 
-## 2. Modern Java 17 Core Architecture & Language Idioms
+| Term | What it does here | Example in Darija |
+| --- | --- | --- |
+| **Java 17** | Runs the maze and search logic | Java kat7seb ch7al mn khatwa khassek bach twsel l-Goal. |
+| **Maven** | Downloads libraries, compiles Java, and runs tests | Mlli katkteb `mvn test`, Maven kaychghgel les tests. |
+| **JavaFX** | Provides the desktop window, controls, and animation | Mlli katclicki 3la **Run search**, JavaFX katwerik l-ba7t khatwa b khatwa. |
+| **FXML, CSS, Canvas** | FXML lays out the controls. CSS styles them. Canvas displays the maze. | FXML kay7edded fin kayn l-bouton, CSS kay3tih l-loun, w Canvas fin kanrsmou l-maze. |
+| **Heuristic** | Estimates the moves still needed to reach the goal | Ila Goal b3id 3 khatwat limen w 2 lte7t, Manhattan kat9edder 5. Ila kayn 7it, tri9 y9der ykoun twel. |
 
-### Immutable Records as Domain Building Blocks
+### Model, records, and interfaces
 
-Java 17 `record`s are shallowly immutable, transparent data carriers. MazeLab leverages records to guarantee thread-safe data sharing across background worker threads and the JavaFX Application Thread without requiring manual synchronization or defensive cloning:
+- `Maze` is an immutable class with a defensively copied `CellType[][]` grid. `withCell` and `withStartAndGoal` return new maze instances. Coordinates are zero-based. The model requires odd dimensions of at least 3 × 3, a wall perimeter, and open start and goal cells. The **Build** form accepts odd dimensions from 5 through 201.
+- `Position(int row, int col)` is a Java record with value equality. It provides `translate` and `manhattanDistanceTo`. `Direction` defines the four allowed moves in the order up, down, left, right.
+- `SearchEvent(long stepIndex, EventType type, Position position, List<Position> path)` represents one operation in a run. `SearchResult` carries the algorithm, success flag, route, counters, elapsed nanoseconds, and events. Both copy list inputs to protect the recorded state.
+- `MazeGenerator.generate(int rows, int cols, long seed)` creates a maze. `MazeSolver.solve(Maze maze)` uses the maze endpoints, and the overload accepts explicit endpoints. An enum switch creates the corresponding implementation for the selected `AlgorithmType`.
+- The grid provides constant-time cell lookup. Solvers use indexed visited, cost, and parent arrays. Parent positions reconstruct the path from the goal back to the start. A queue or stack uses `ArrayDeque`. The cost-based searches use `PriorityQueue`.
 
-- `Position(int row, int col)`:
-  - Canonical coordinate in the discrete grid.
-  - Features utility methods `up()`, `down()`, `left()`, `right()`, and `manhattanDistanceTo(Position other)`:
-    $$\text{dist}(P_1, P_2) = |r_1 - r_2| + |c_1 - c_2|$$
-- `SearchEvent(int stepIndex, EventType type, Position position)`:
-  - Atomic state change emitted during pathfinding (frontier enqueue, cell exploration, terminal path node).
-- `SearchResult(...)`:
-  - Immutable encapsulation of the solved path, exploration counts, duration in nanoseconds, and the complete sequence of search events.
-- `SavedMazeRecord(...)`, `ExecutionLogRecord(...)`, `AlgorithmStats(...)`:
-  - Strongly typed Data Transfer Objects (DTOs) mirroring SQLite database tables.
+The model, generators, solvers, and event classes depend only on Java. JavaFX enters at the task and presentation layers.
 
-```java
-public record Position(int row, int col) {
-    public int manhattanDistanceTo(Position target) {
-        return Math.abs(this.row - target.row()) + Math.abs(this.col - target.col());
-    }
-}
+## 3. Maze generation
+
+A perfect maze is connected and acyclic. It has a single simple route between any two open cells. The carving generators work on logical cells at odd coordinates. Connecting two logical cells opens the wall between them. Using the same generator, dimensions, and seed reproduces the same generated grid.
+
+### Randomized DFS
+
+1. Fill the grid with walls. Open `(1, 1)` and push it onto an explicit stack.
+2. At the top of the stack, select an unvisited logical neighbor two grid cells away. Open the wall between them and push the neighbor.
+3. When there are no unvisited neighbors, pop to backtrack. Continue until the stack empties.
+
+Each logical cell is visited once and has up to four candidate neighbors. Time and storage are both `O(rows × cols)`. The explicit stack holds the traversal state on the heap.
+
+### Randomized Kruskal
+
+Assign each logical cell to its own disjoint set. Shuffle the candidate walls with the supplied seed. Open a wall only when its two cells belong to different sets, then union those sets. Path compression and union by rank make repeated set lookups efficient. Opening only walls between different sets prevents cycles.
+
+### Randomized Prim
+
+Grow one connected region. Keep a list of candidate walls on the boundary and pick one with the seeded random generator. If the wall connects a visited cell to an unvisited one, open it, mark the new cell visited, and add its candidate walls. The implementation removes a selected wall by swapping with the last item and removing that last slot.
+
+### Recursive Division
+
+Start with an open interior. Split a chamber along its longer dimension, breaking ties with the seed. Place an even-coordinate wall with one odd-coordinate opening, then process the two resulting chambers. The implementation uses an explicit stack of chambers. A chamber with either dimension below three requires no further split.
+
+### Braid and scenarios
+
+**Braid Loops** shuffles odd-coordinate dead ends and attempts to open connections from a target share of them. The UI uses a factor of 35%. Each successful opening connects to an existing passage and can create a loop. **Open Arena** provides an uncluttered grid. **Horseshoe** places the start inside a U-shaped obstacle, so reaching the goal requires a detour. Loops and open areas give DFS and Greedy a chance to choose a longer route than BFS.
+
+## 4. The six search algorithms
+
+Each open cell is a vertex. A legal move up, down, left, or right is an edge of cost 1. A search is **complete** here if it finds a route whenever one exists on the finite grid. **Optimal** means returning the fewest moves between the chosen endpoints.
+
+| Algorithm | Which cell is expanded next? | Shortest path on MazeLab's grid |
+| --- | --- | --- |
+| **BFS** | Oldest entry in a FIFO queue | Guaranteed |
+| **DFS** | Newest entry in a LIFO stack | May return a longer route |
+| **A\*** | Lowest `g + h` in a priority queue | Guaranteed with the supplied heuristics |
+| **Dijkstra** | Lowest accumulated path cost `g` | Guaranteed |
+| **Greedy Best-First** | Lowest estimated remaining distance `h` | May return a longer route |
+| **Bidirectional BFS** | Next FIFO entry from the side with the smaller queue | Guaranteed on the four-neighbor, unit-cost maze grid |
+
+### Breadth-First Search
+
+BFS processes distance layers. It expands all vertices at distance `k` before expanding any vertex at distance `k + 1`. The first discovery of a cell fixes its minimum distance and parent. BFS is the comparison baseline because each move costs one. Its traversal cost is `O(V + E)`, with `V` open cells and `E` legal edges, in addition to allocating the grid-indexed arrays.
+
+```text
+enqueue Start and mark it visited
+while the queue has entries:
+    take the oldest cell
+    if it is Goal, follow parents back to Start and reverse that list
+    for each open, unvisited neighbor:
+        mark it visited, remember its parent, and enqueue it
+report No path if the queue empties
 ```
 
-### Sealed Contracts & Polymorphic Interfaces
+### Depth-First Search
 
-Generators and solvers implement clean, decoupled interfaces:
-- `MazeGenerator`: `Maze generate(int rows, int cols, long seed)`
-- `MazeSolver`: `SearchResult solve(Maze maze)`
+DFS explores the most recently pushed branch first. It backtracks through the stack when a branch has no new neighbors. Its route depends on neighbor order, so the first path to the goal can be longer on a maze with loops. In a perfect maze, all successful solvers return the same unique route. They can explore very different numbers of cells along the way.
 
-Solvers are instantiated via an exhaustive pattern-matching factory:
+### A* and the heuristic
 
-```java
-public static MazeSolver createSolver(AlgorithmType type) {
-    return switch (type) {
-        case BFS -> new BreadthFirstSearch();
-        case DFS -> new DepthFirstSearch();
-        case ASTAR -> new AStarSearch();
-        case DIJKSTRA -> new DijkstraSearch();
-        case GREEDY_BEST_FIRST -> new GreedyBestFirstSearch();
-        case BIDIRECTIONAL_BFS -> new BidirectionalBfs();
-    };
-}
+A* adds the best discovered cost to reach a cell, `g(n)`, to a lower-bound estimate of its remaining distance, `h(n)`. MazeLab uses Manhattan distance from the desktop UI.
+
+```text
+f(n) = g(n) + h(n)
+h(n) = |row(n) − row(goal)| + |col(n) − col(goal)|
 ```
 
-### High-Performance Data Structures & Memory Layout
+Manhattan distance is **admissible** because reaching the goal requires at least the total coordinate change in unit moves. It is **consistent** because one move can reduce the estimate by at most one. Thus `h(n) ≤ 1 + h(neighbor)`. Consistency keeps `f` from decreasing along a route, so a cell removed for expansion has its best cost and a closed cell does not need reopening. The goal's estimate is zero, so expanding it yields the shortest route.
 
-Grid algorithms spend 95% of their execution time checking cell states, neighbors, and wall boundaries. To eliminate boxing/unboxing overhead and avoid pointer-chasing in the JVM heap:
-1. `Maze` internally stores walls as a contiguous two-dimensional primitive boolean array: `boolean[][] walls`.
-2. Solvers track closed/visited sets using primitive arrays: `boolean[][] visited` or `int[][] costSoFar`.
-   - Cell lookup is $O(1)$ directly mapped to indexed memory: `visited[row][col]`.
-3. Breadth-First Search uses `ArrayDeque<Position>` rather than `LinkedList` to maximize CPU cache locality.
-4. Priority Queues (A*, Dijkstra, Greedy) use indexed comparator lambdas over binary heaps for $O(\log V)$ insertions and extractions.
+The Java solver also accepts Euclidean and Chebyshev heuristics through `HeuristicType`. They give lower bounds for the four-neighbor grid. Desktop runs use the default Manhattan constructor.
 
-### Monotonic Profiling & Nanosecond Clocks
+### Dijkstra
 
-To record realistic durations down to fractions of a millisecond, MazeLab measures traversal execution using `System.nanoTime()`:
+Dijkstra orders the frontier by `g(n)` alone. On this unit-cost grid it finds the same minimum distance as BFS, though tie order can change the route and the explored count. The priority queue also illustrates why Dijkstra can handle varying nonnegative edge costs in a more general graph.
 
-```java
-long startNanos = System.nanoTime();
-// ... execute traversal ...
-long durationNanos = System.nanoTime() - startNanos;
-double durationMillis = durationNanos / 1_000_000.0;
+### Greedy Best-First Search
+
+Greedy orders the frontier by `h(n)` alone. A candidate close to the goal appears attractive even when it lies behind a wall or was reached through a long detour. On **Horseshoe**, pause or step to see how the estimate guides the search near the obstacle. Compare **Explored** and **Vs BFS** before deciding whether the smaller search paid off.
+
+### Bidirectional BFS
+
+Bidirectional BFS uses two FIFO queues and two sets of visited and parent arrays. One search starts at the start pin and the other at the goal. The solver expands one cell from the side with the smaller queue, choosing the start side on a tie. On intersection, it follows both parent chains and includes the meeting cell once in the combined path.
+
+In the four-neighbor grid, every move changes the parity of `row + col`. All routes between the same endpoints therefore share a length parity. Before the two visited sets intersect, every distance layer before the newest layer on each side is already complete. At first contact, those complete layers rule out a route two or more moves shorter, and parity rules out a route one move shorter. The returned length matches BFS on this grid.
+
+On a tree-like graph with branching factor `b` and shortest distance `d`, two balanced waves can explore on the order of `2 × b^(d/2)` vertices instead of `b^d`. This is a branching-tree model. On a finite maze, actual work depends on obstacles and the shape of the two frontiers.
+
+### Why this is relevant to ethical AI
+
+MazeLab demonstrates three habits useful for evaluating automated decisions. **Transparency** comes from the trace, which shows which cells entered the frontier and when. **Reproducibility** comes from comparing on the same maze, pins, and seed or sharing a saved layout. **Accountability for trade-offs** comes from showing both the cost of the route and the work needed to find it. In a real route planner, the designer would also have to justify which costs count, such as accessibility, safety, or travel time. MazeLab's current objective is one unit per grid move.
+
+## 5. Background work, replay, and rendering
+
+### Run lifecycle
+
+1. **Run search** starts a JavaFX `MazeSolverTask` with the selected solver and the immutable maze currently on screen. **Compare all 6** uses one `ComparisonBenchmarkTask`, running all six solvers sequentially on the same snapshot.
+2. The tasks compute on a worker thread. The controller accepts the completion on the JavaFX application thread only when it comes from the current task. A newer maze edit, load, or generation request can invalidate the pending result. Changing algorithms invalidates a pending single-solver run. Superseded callbacks leave the current canvas, metrics, dashboard, and run log alone.
+3. The accepted `SearchResult` updates the status and metrics. Its events go to the playback engine. Successfully completed computations can report either **Solved** or **No path**, and the footer retains that outcome after replay completes.
+4. `System.nanoTime()` measures elapsed time within the solver. It excludes animation, chart layout, and writing the execution log. It measures elapsed duration and does not measure CPU cycles.
+
+### Events and playback
+
+| Event | Meaning |
+| --- | --- |
+| `FRONTIER_ADDED` | The solver adds a cell to its pending work |
+| `CELL_EXPLORED` | The solver processes a cell |
+| `PATH_FOUND` | The solver supplies the final route and replay can reveal it |
+| `NO_PATH_FOUND` | A supported terminal marker for an exhausted search. The run outcome always comes from `SearchResult.pathFound()` |
+
+An `AnimationTimer` accumulates elapsed frame time and applies a batch of events at the selected playback rate. **Play** starts or resumes the trace. **Pause** stops the timer. **Step** pauses playback and applies one event. **Rewind** clears overlays and resets the cursor while retaining the trace. At the end, **Replay** starts from the beginning. Seeking in either direction clears the overlays and reapplies the first `k` events, allowing the same visual state to be reconstructed whenever the timeline is at step `k`.
+
+### Canvas and styles
+
+`MazeCanvasGeometry` uses the smaller of the available width per column and height per row, normally flooring that value for pixel-aligned cells. The draw area is centered and the same geometry converts pointer positions back to cell coordinates. `MazeCanvas` layers the walls, explored cells, frontier, final path, and endpoints. The heatmap maps a cell's rank in the explored set to the violet, cyan, mint, and amber gradient. Its colors describe relative exploration order at the current replay step.
+
+The [FXML](src/main/resources/com/mazelab/view/main-view.fxml) defines the controls and layout. The [CSS](src/main/resources/com/mazelab/css/mazelab.css) carries the Axelar palette. Orange marks the primary action and final path. Green and magenta identify the start and goal. Cyan marks frontier cells and toolbar focus.
+
+## 6. SQLite and file formats
+
+### Database and DAOs
+
+[DatabaseManager](src/main/java/com/mazelab/db/DatabaseManager.java) initializes the SQLite tables in `data/mazelab.db` relative to the launch directory. Its test configuration can use a named in-memory database with shared caching. A keeper connection holds the database open while different DAO connections operate on it.
+
+| Table | Stored data and access |
+| --- | --- |
+| `saved_mazes` | Name, dimensions, seed, generator, endpoint coordinates, ASCII layout, and creation time. [MazeDao](src/main/java/com/mazelab/db/MazeDao.java) saves, lists, reconstructs, and deletes layouts. |
+| `execution_logs` | Algorithm, dimensions, seed, path-found flag, exploration and frontier counters, path length, durations, and timestamp. [ExecutionLogDao](src/main/java/com/mazelab/db/ExecutionLogDao.java) records runs, returns recent rows, and aggregates counts, successful runs, averages, and minimum path length by algorithm. |
+
+The schema is initialized with `CREATE TABLE IF NOT EXISTS`. The historical aggregate query includes failed runs in its minimum path length, so a minimum of zero can indicate a failure. Use the per-run success flag to distinguish that case from a valid zero-move result.
+
+### File formats and export
+
+A `.maze` file is UTF-8 text with equal-width rows of `#` (wall), `.` (passage), `S` (start), and `G` (goal). Save the following as a `.maze` file to try a small layout with a four-move route.
+
+```text
+#####
+#S..#
+###.#
+#..G#
+#####
 ```
 
-Unlike `System.currentTimeMillis()`, which queries wall-clock time and is subject to NTP clock adjustments and operating system drift, `System.nanoTime()` is strictly monotonic and measures elapsed CPU cycles.
+[MazeSerialization](src/main/java/com/mazelab/model/MazeSerialization.java) encodes and decodes the grid. Preserve the ASCII file when sharing a hand-edited maze, since it captures the exact walls and pins. The file stores the layout rather than the generation settings.
 
-### Concurrency, Task Scheduling & Headless Thread Safety
-
-MazeLab employs a multi-threaded execution model based on `javafx.concurrent.Task`:
-- Long-running generation, single solves, and multi-algorithm batch benchmarks run inside worker threads spawned by the controller.
-- Background tasks post progress and completion results back to the JavaFX Application Thread through `task.setOnSucceeded(...)`.
-- **Defensive Headless Execution**: During unit test execution, the JavaFX platform may run headlessly or without an active event dispatch loop. The controller encapsulates UI updates in `runOnFxThread(Runnable)`:
-
-```java
-private void runOnFxThread(Runnable action) {
-    try {
-        if (Platform.isFxApplicationThread()) {
-            action.run();
-        } else {
-            Platform.runLater(action);
-        }
-    } catch (IllegalStateException e) {
-        // Toolkit not initialized in headless unit test
-        action.run();
-    }
-}
-```
-
----
-
-## 3. Maze Generation Mechanics & Graph Theory
-
-In graph-theoretic terms, a **perfect maze** is a spanning tree over a grid graph $G = (V, E)$ where vertices represent open passages and edges represent corridor connections. A perfect maze has **no cycles** and **no unreachable areas**: between any two passage cells there exists exactly one simple path.
-
-```
-+---+---+---+---+---+
-| S   *   * |       |    Start (1,1) -> Goal (3,3)
-+---+---+   +---+   +    Exactly one unique path exists
-|       | *   * |   |    in an unbraided spanning tree.
-+   +---+---+   +   +
-|           | G     |
-+---+---+---+---+---+
-```
-
-### Iterative Randomized DFS (Explicit Heap Stack)
-
-The classic Recursive Backtracker algorithm often causes `StackOverflowError` in default JVMs when generating grids exceeding $101 \times 101$, because recursive depth equals $O(R \cdot C)$. MazeLab implements an **iterative randomized DFS** with an explicit heap-allocated stack (`ArrayDeque<Position>`):
-
-1. Initialize all cells as `WALL` (`#`).
-2. Mark Start cell $(1,1)$ as `OPEN` (`.`) and push it onto the stack.
-3. While the stack is not empty:
-   - Peek at current cell $u$.
-   - Gather all unvisited neighbors at step distance 2 (skipping perimeter walls).
-   - If unvisited neighbors exist:
-     - Pick one at random using a pseudo-random number generator (`Random(seed)`).
-     - Carve the intervening wall cell between $u$ and $v$ (step distance 1).
-     - Carve destination cell $v$.
-     - Push $v$ onto the stack.
-   - Else:
-     - Pop $u$ from the stack (backtrack).
-4. Time Complexity: $\mathcal{O}(R \cdot C)$ | Space Complexity: $\mathcal{O}(R \cdot C)$ on heap.
-
-### Randomized Kruskal's MST (Disjoint Set Union / Union-Find)
-
-Kruskal's algorithm views maze generation as constructing a Minimum Spanning Tree from a randomized edge weighting:
-1. Every grid cell $(r, c)$ at odd coordinates starts in its own disjoint set.
-2. Enumerate all interior candidate walls between adjacent odd cells.
-3. Shuffle candidate walls uniformly at random using the seed.
-4. For each candidate wall $(u, v)$:
-   - Query `find(u)` and `find(v)` in the Disjoint Set Union (DSU) structure.
-   - If `find(u) != find(v)`:
-     - Carve the wall into an open passage.
-     - Call `union(u, v)` with path compression and rank heuristics.
-5. Produces mazes with a **high branching factor** and short dead-ends.
-
-### Randomized Prim's Algorithm (Frontier Expansion)
-
-Prim's algorithm grows a single connected tree outward from an initial seed:
-1. Start with an arbitrary cell and mark it as visited.
-2. Add its neighboring walls to a dynamic frontier list.
-3. While the frontier list is not empty:
-   - Pick a wall at random from the frontier list.
-   - If only one of the two cells divided by the wall is visited:
-     - Carve passage through the wall.
-     - Mark the unvisited cell as visited and add its neighboring walls to the frontier.
-   - Remove the wall from the list.
-4. Produces radial mazes with balanced corridor lengths.
-
-### Recursive Division (Binary Space Partitioning)
-
-Unlike additive tree carvers, Recursive Division is a **subtractive wall placement** algorithm:
-1. Start with a completely empty open chamber bounded by perimeter walls.
-2. If width or height is less than 3, terminate.
-3. Choose orientation (horizontal or vertical wall), biasing toward dividing the longer dimension.
-4. Build a solid dividing wall across the chamber at an even index.
-5. Punch a single random hole through the wall at an odd index to preserve connectivity.
-6. Recursively divide the two resulting sub-chambers.
-7. Produces geometric, architectural environments reminiscent of rooms and avenues.
-
-### Braid Maze Topology & Dead-End Elimination
-
-Standard spanning trees contain many dead ends (degree-1 vertices). In game AI and pathfinding research, testing cyclic graphs with alternative corridors is essential:
-- `BraidSupport.braid(Maze maze, double braidRatio, long seed)`:
-  - Scans the grid for dead ends (open cells with 3 wall neighbors).
-  - For each dead end, with probability `braidRatio` (default 35%), removes a wall adjacent to another open passage.
-  - Converts dead ends into loops, transforming the tree into a general planar graph with multiple valid paths.
-
----
-
-## 4. Pathfinding Algorithms: Mathematics & Mechanics
-
-| Algorithm | Data Structure | Optimality Guarantee | Completeness | Heuristic Bias | Exploration Volume |
-|:---|:---|:---:|:---:|:---|:---|
-| **Breadth-First Search (BFS)** | FIFO Queue (`ArrayDeque`) | **Guaranteed Shortest** | Complete | None ($h=0$) | Exhaustive ($360^\circ$ radial) |
-| **Depth-First Search (DFS)** | LIFO Stack (`ArrayDeque`) | Non-Optimal | Complete | None | Deep probe / wandering |
-| **A\* Search** | Priority Queue | **Guaranteed Shortest** | Complete | Manhattan ($f = g + h$) | Focused directed cone |
-| **Dijkstra Search** | Priority Queue | **Guaranteed Shortest** | Complete | Exact cost ($f = g$) | Concentric uniform rings |
-| **Greedy Best-First** | Priority Queue | Non-Optimal | Complete | Heuristic only ($f = h$) | Aggressive / Trap-vulnerable |
-| **Bidirectional BFS** | Dual FIFO Queues | **Guaranteed Shortest** | Complete | None ($h=0$) | Dual intersecting waves |
-
----
-
-### Breadth-First Search (BFS)
-Explores outward in uniform concentric rings:
-$$Frontier = \{v \in V \mid \text{dist}(Start, v) = k\}$$
-Because edge weights are uniform ($w(e) = 1$), the first time the Goal node is dequeued from the FIFO queue, the path discovered is guaranteed to have minimal edge count.
-
-### Depth-First Search (DFS)
-Pushes unvisited neighbors onto a LIFO stack. It plunges deep along a single corridor until hitting a dead end, then backtracks. It generates valid, continuous solutions but often produces winding paths far longer than optimal.
-
-### A* Search (Manhattan Admissible Heuristic)
-A* evaluates candidate positions using the cost function:
-$$f(n) = g(n) + h(n)$$
-where:
-- $g(n)$: Exact path length from $Start$ to node $n$.
-- $h(n)$: Estimated distance from $n$ to $Goal$.
-
-In a 4-directional grid without diagonal movement, the Manhattan distance is:
-$$h(n) = |n_{row} - Goal_{row}| + |n_{col} - Goal_{col}|$$
-
-#### Proof of Optimality (Admissibility & Consistency)
-1. **Admissibility**: Because any passage in a 4-connected grid requires at least one vertical or horizontal step per coordinate difference, the Manhattan distance never overestimates the true remaining distance:
-   $$h(n) \le h^*(n) \quad \forall n$$
-2. **Consistency (Triangle Inequality)**: For any neighbor $n'$ of $n$ with step cost $c(n, n') = 1$:
-   $$h(n) \le c(n, n') + h(n')$$
-   Because $h(n)$ is consistent, A* using a closed set is guaranteed to find the shortest path without needing to reopen closed nodes.
-
-### Dijkstra's Algorithm (Uniform Cost Search)
-Dijkstra operates identically to A* with $h(n) = 0$, evaluating $f(n) = g(n)$. It expands candidate cells strictly by accumulated cost. On an unweighted grid, Dijkstra expands identical node volumes to BFS, proving that A*'s heuristic is an informed directional pruning of Dijkstra's uniform expansion.
-
-### Greedy Best-First Search & The Local Minima Trap
-Greedy Best-First evaluates:
-$$f(n) = h(n)$$
-It ignores past path cost $g(n)$ and always steps toward the cell with the lowest Manhattan distance to the Goal.
-- **Strength**: In wide-open rooms or direct corridors, it dashes to the goal in near-linear time ($O(d)$).
-- **Vulnerability (Concave Traps)**: When facing a concave obstacle (e.g., MazeLab's "Horseshoe Trap"), Greedy charges into the interior of the dead end, filling the trap completely before backtracking out, demonstrating the peril of pure greed without path-cost memory.
-
-### Bidirectional BFS & Search Space Reduction
-Bidirectional BFS runs two simultaneous FIFO searches:
-- Forward queue expanding from $Start$.
-- Backward queue expanding from $Goal$.
-- Two visited maps: `visitedForward` and `visitedBackward`.
-
-When a forward expansion encounters a node in `visitedBackward` (or vice-versa), an intersection meeting point $M$ is discovered:
-$$\text{Path} = \text{Reconstruct}(Start \to M) \cup \text{Reconstruct}(M \to Goal)$$
-
-#### Theoretical Complexity Gain
-If a graph has branching factor $b$ and optimal distance $d$:
-- Unidirectional BFS searches: $\mathcal{O}(b^d)$ nodes.
-- Bidirectional BFS searches: $\mathcal{O}(2 \cdot b^{d/2})$ nodes.
-- For $b = 3$ and $d = 20$:
-  - Unidirectional: $3^{20} \approx 3.48 \times 10^9$ expansions.
-  - Bidirectional: $2 \cdot 3^{10} \approx 1.18 \times 10^5$ expansions (**~29,000x reduction**).
-
----
-
-## 5. Event-Driven Playback Engine & Canvas Rendering
-
-### Decoupled Trace-and-Replay Pattern
-
-To provide high-frame-rate, smooth animations without stalling background solvers, MazeLab decouples traversal from visualization:
-1. The background thread computes the solution in microsecond bursts and produces a sequence of immutable `SearchEvent`s:
-   - `FRONTIER_ADDED(step, pos)`: Node inserted into priority queue / FIFO queue.
-   - `CELL_EXPLORED(step, pos)`: Node dequeued and evaluated.
-   - `PATH_FOUND(step, pos)`: Terminal step reconstructing the final shortest path.
-2. The UI receives the `SearchResult` and passes the event list to `PlaybackController`.
-3. JavaFX `AnimationTimer` fires at 60 FPS, advancing a frame accumulator based on the speed slider ($1\times$ to $100\times$) and batching event execution.
-
-### Playback State Machine
-
-```
-     +-----------------------------------------+
-     |                                         |
-     v                                         |
- [ IDLE ] --- play() ---> [ PLAYING ] --- pause() ---> [ PAUSED ]
-     ^                         |                          |
-     |                         | (reach end of trace)     |
-     +------ reset() ----------+--------------------------+
-     |                         |
-     +--- [ COMPLETED ] <------+
-```
-
-- **Deferred Path Reveal**: The final solution path is strictly hidden until the `PATH_FOUND` events fire, preserving educational tension during exploration.
-
-### Precision Timeline Seeker & Bidirectional Scrubbing
-
-A timeline slider binds directly to `playbackController.getCurrentStep()` / `getTotalSteps()`:
-- Dragging the seeker allows scrubbing backward or forward to any arbitrary step $k$.
-- When scrubbing backward, the canvas resets and replays the first $k$ events instantaneously.
-- When scrubbing forward, subsequent events are fast-forwarded to $k$.
-
-### Radar Heatmap Visualization
-
-The radar heatmap visualizes the discovery wave over time:
-- For every explored cell, its discovery step $s$ is normalized against the total steps $S$:
-  $$\alpha = \frac{s}{S} \in [0.0, 1.0]$$
-- Interpolated across a chromatic gradient:
-  $$\text{Deep Violet } (\alpha = 0.0) \longrightarrow \text{Electric Cyan } (\alpha = 0.33) \longrightarrow \text{Mint Green } (\alpha = 0.66) \longrightarrow \text{Golden Amber } (\alpha = 1.0)$$
-- Highlights the geometric search front differences between BFS (circular waves), DFS (winding branches), and A* (elliptical cone).
-
-### Canvas Geometry & Integer Pixel Snapping
-
-Rendering a dynamic grid at 60 FPS without blurry borders requires coordinate projection math:
-- `MazeCanvasGeometry` calculates the exact bounding box preserving a 1:1 aspect ratio:
-  $$\text{cellSize} = \min\left(\left\lfloor\frac{W}{cols}\right\rfloor, \left\lfloor\frac{H}{rows}\right\rfloor\right)$$
-- Centering offsets:
-  $$X_{offset} = \left\lfloor\frac{W - cols \cdot \text{cellSize}}{2}\right\rfloor, \quad Y_{offset} = \left\lfloor\frac{H - rows \cdot \text{cellSize}}{2}\right\rfloor$$
-- Every cell boundary is snapped to whole device pixels, preventing fractional antialiasing fuzziness on High-DPI displays.
-
----
-
-## 6. Embedded SQLite Database Persistence (JDBC Layer)
-
-```
-+=============================================================================+
-|                      SQLITE JDBC PERSISTENCE SUBSYSTEM                      |
-+=============================================================================+
-|                                                                             |
-|   DatabaseManager (Singleton Connection Manager)                            |
-|   - URL: jdbc:sqlite:data/mazelab.db (or in-memory shared cache)            |
-|   - Auto-creates data/ directory on startup                                 |
-|   - Executes automated table migrations                                     |
-|                                                                             |
-|           +-----------------------------------+                             |
-|           |                                   |                             |
-|           v                                   v                             |
-|     +-----------+                       +------------------+                |
-|     |  MazeDao  |                       | ExecutionLogDao  |                |
-|     +-----+-----+                       +--------+---------+                |
-|           |                                      |                          |
-|           v                                      v                          |
-|     [saved_mazes table]                 [execution_logs table]              |
-|     - id (PK AUTOINCREMENT)             - id (PK AUTOINCREMENT)             |
-|     - name, rows, cols, seed            - algorithm, maze_rows, maze_cols   |
-|     - generator, start/goal pos         - path_found, explored_count        |
-|     - ascii_layout, created_at          - frontier_count, path_length       |
-|                                         - duration_ms, executed_at          |
-+=============================================================================+
-```
-
-### DatabaseManager & Connection Lifecycle
-
-`DatabaseManager` manages SQLite database connections via standard JDBC (`java.sql.*`):
-- Default location: `data/mazelab.db`.
-- **Shared In-Memory Testing Support**:
-  In-memory SQLite connections (`jdbc:sqlite::memory:`) normally delete all schema and data as soon as a connection is closed. `DatabaseManager` solves this for test suites by generating a unique shared in-memory URI:
-  ```java
-  this.jdbcUrl = "jdbc:sqlite:file:memdb_" + System.nanoTime() + "?mode=memory&cache=shared";
-  this.keepAliveConnection = DriverManager.getConnection(this.jdbcUrl);
-  ```
-  Holding `keepAliveConnection` open keeps the in-memory database alive across independent DAO connection calls, allowing full automated test coverage with zero disk footprint.
-
-### Data Access Object (DAO) Pattern
-
-1. **`MazeDao`**:
-   - `long saveMaze(String name, Maze maze, long seed, String generator)`: Uses `PreparedStatement` with `RETURN_GENERATED_KEYS`.
-   - `Optional<Maze> getMazeById(long id)`: Reconstitutes an active `Maze` instance from the stored ASCII layout.
-   - `List<SavedMazeRecord> getAllSavedMazes()`: Queries all records sorted by `id DESC`.
-   - `boolean deleteMaze(long id)`: Removes specific maze.
-2. **`ExecutionLogDao`**:
-   - `long logExecution(SearchResult result, Maze maze, long seed)`: Automatically invoked whenever any search completes.
-   - `List<ExecutionLogRecord> getRecentLogs(int limit)`: Feeds the `DATABASE TELEMETRY` table view.
-   - `List<AlgorithmStats> getAggregatedStats()`: Computes multi-run SQL aggregates.
-
-### SQL Aggregation & Statistical Telemetry
-
-The SQL aggregation engine calculates algorithmic analytics directly via SQLite:
-
-```sql
-SELECT algorithm,
-       COUNT(*) as total_runs,
-       SUM(CASE WHEN path_found = 1 THEN 1 ELSE 0 END) as successful_runs,
-       AVG(explored_count) as avg_explored,
-       AVG(duration_ms) as avg_duration,
-       MIN(path_length) as min_path
-FROM execution_logs
-GROUP BY algorithm
-ORDER BY algorithm ASC;
-```
-
----
-
-## 7. System File I/O Engine
-
-The `SystemFileManager` class provides comprehensive disk operations:
-
-### ASCII Serialization & Native `.maze` File Format
-
-Mazes are stored as human-readable, version-control-friendly ASCII text files:
-
-```
-# # # # # # #
-# S . . . . #
-# # # # # . #
-# . . . # . #
-# . # . # G #
-# # # # # # #
-```
-
-- `#`: Solid Wall (`CellType.WALL`)
-- `.`: Open Passage (`CellType.OPEN`)
-- `S`: Start Position
-- `G`: Goal Position
-
-`MazeSerialization.toAscii()` formats the grid; `MazeSerialization.fromAscii()` parses it with strict dimensional bounds and validation checks.
-
-### High-Resolution PNG Canvas Snapshots
-
-Exporting live canvas states as PNG images is implemented using JavaFX Swing integration:
-1. `canvas.snapshot(params, null)` captures an unscaled, antialiased `WritableImage` with the dark `#04070a` command-center background fill.
-2. `SwingFXUtils.fromFXImage(snapshot, null)` converts the JavaFX image buffer into an AWT `BufferedImage`.
-3. `ImageIO.write(bufferedImage, "png", file)` writes a compressed, lossless PNG to disk.
-
-### RFC-4180 Benchmark CSV Telemetry Export
-
-Benchmark runs across all 6 algorithms can be exported directly to standard CSV format:
+[SystemFileManager](src/main/java/com/mazelab/io/SystemFileManager.java) also writes the canvas PNG via `SwingFXUtils` and `ImageIO` and exports comparison telemetry as CSV. The CSV keeps the raw fields below. To calculate the dashboard's **Vs BFS** for a successful run, subtract the successful BFS row's `Path_Length`.
 
 ```csv
 Algorithm,Path_Found,Explored_Nodes,Frontier_Nodes,Path_Length,Execution_Duration_Ms
-BFS,true,412,14,60,0.3850
-DFS,true,188,9,84,0.1420
-ASTAR,true,146,18,60,0.2980
-DIJKSTRA,true,412,14,60,0.4120
-GREEDY_BEST_FIRST,true,98,12,68,0.1210
-BIDIRECTIONAL_BFS,true,174,22,60,0.2150
 ```
 
-> [!NOTE] Numeric formatting strictly specifies `java.util.Locale.US` to prevent decimal comma replacement (e.g., `0,3850`) in European locales, guaranteeing universal CSV parser compatibility.
+Durations use a decimal point in the CSV. Always read `Path_Found` before interpreting `Path_Length`, since a failed route is represented by a zero in exported data.
 
----
+## 7. Tests and verification
 
-## 8. Command-Center UI/UX Design System
+Run `.\mvnw.cmd test` from the project directory. The [test sources](src/test/java/com/mazelab) cover the model, generator reproducibility, search correctness, event order, replay, JavaFX wiring, persistence, file round trips, and end-to-end scenarios.
 
-### 4-Tab Workflow Organization
+- [Tier5SolverBoundaryAndOptimalityTest](src/test/java/com/mazelab/solver/Tier5SolverBoundaryAndOptimalityTest.java) checks reachable and unreachable cases, route validity, and length parity against BFS.
+- [MazeLabE2ETest](src/test/java/com/mazelab/e2e/MazeLabE2ETest.java) includes a Taguchi `L9` matrix varying dimensions, seed, solver, and start/goal placement.
+- [MainControllerIntegrationTest](src/test/java/com/mazelab/controller/MainControllerIntegrationTest.java) exercises the real FXML controls, replacement of a maze during a search, correct no-path status, and timeline seeking.
+- [ComparisonDashboardTest](src/test/java/com/mazelab/view/ComparisonDashboardTest.java) checks the first columns, chart data, and how successful, failed, and missing baseline results are displayed.
 
-The left sidebar is organized into 4 distinct, focused workspaces:
-1. **`BUILD`**:
-   - Preset buttons ($15\times15$, $31\times31$, $51\times51$).
-   - Custom dimension fields with real-time odd-number validation.
-   - Seed input and randomizer.
-   - Generator buttons (Randomized DFS, Kruskal, Prim, Recursive Division).
-   - Pedagogical Scenario loaders (Horseshoe Trap, Arena) and Braid Maze tool.
-2. **`SOLVE`**:
-   - 2-column algorithm toggle grid (BFS, DFS, A*, Dijkstra, Greedy, Bidirectional BFS).
-   - Contextual educational algorithm intel card (Optimality badge, data structure).
-   - Action button (`SOLVE & REPLAY`).
-   - Playback control toolbar (`RESET`, `STEP`, `PLAY`, `PAUSE`).
-   - Timeline seeker slider and speed slider ($1\times$ to $100\times$).
-   - Radar Heatmap toggle.
-   - Comprehensive benchmark button (`COMPARE ALL 6 ALGORITHMS`).
-3. **`STUDIO`**:
-   - Interactive canvas brush palette (Inspect, Wall, Passage, Start Pin, Goal Pin).
-   - Canvas clear button.
-   - ASCII copy to clipboard & PNG snapshot export.
-4. **`STORAGE`**:
-   - SQLite save field & action.
-   - Interactive `savedMazesTable` with Load & Delete actions.
-   - System File I/O (Open `.maze`, Save `.maze`, Export CSV).
-
-### Persistent Execution Metrics HUD
-
-Positioned directly beneath the tab bar, the Execution Metrics HUD is **permanently visible** across all tabs:
-- `STATUS`: Green neon badge (`READY`, `SOLVED`, `NO PATH`).
-- `DURATION`: Formatted in milliseconds (`0.00 ms`).
-- `EXPLORED`: Total nodes evaluated.
-- `FRONTIER`: Maximum frontier size.
-- `PATH LENGTH`: Total solution steps.
-
-### Axelar Dark Palette & CSS Tokens
-
-```
-+--------------------------------------------------------------------------+
-| TOKEN NAME       | HEX CODE   | SEMANTIC APPLICATION                     |
-+------------------+------------+------------------------------------------+
-| Abyss            | #04070a    | Deepest canvas backdrop, open passages   |
-| Carbon           | #090c0f    | Card surfaces, segmented control base    |
-| Obsidian         | #0f1214    | Header, footer, input background, walls  |
-| Charcoal         | #1a1d1f    | 1px structural borders, grid separators  |
-| Steel            | #676f7a    | Muted labels, secondary telemetry text   |
-| Snow             | #f0f5fa    | High-contrast body text, numeric values  |
-| Signal Orange    | #ff6314    | Primary action CTA, final solution path  |
-| Node Green       | #33ffac    | Start node pin, optimal status badge     |
-| Node Magenta     | #ff2ad4    | Goal node pin, DFS algorithm accent      |
-| Node Cyan        | #16c4ff    | Search frontier ring, A* accent          |
-| Node Violet      | #5b76ff    | BFS algorithm accent                     |
-| Deep Slate       | #1a2634    | Explored / closed cell overlay fill      |
-+--------------------------------------------------------------------------+
-```
-
----
-
-## 9. Test Suite Architecture & Verification Strategy
-
-MazeLab is protected by an automated test suite comprising **365 tests across 33 test classes**:
-
-```
--------------------------------------------------------------------------------
-TEST SUITE CLASSIFICATION & INVENTORY
--------------------------------------------------------------------------------
-Package                          Test Classes    Test Count    Focus Area
--------------------------------------------------------------------------------
-com.mazelab.model                2 classes       22 tests      Position & Maze
-com.mazelab.generator            3 classes       28 tests      DFS, Prim, Kruskal, Seeds
-com.mazelab.solver               7 classes       84 tests      Optimality, Boundary, Heuristics
-com.mazelab.event                1 class         12 tests      Event order & state machine
-com.mazelab.service              1 class         10 tests      Background concurrency
-com.mazelab.db                   1 class         7 tests       SQLite JDBC & DAOs
-com.mazelab.io                   1 class         4 tests       .maze, CSV, PNG export
-com.mazelab.controller           5 classes       60 tests      FXML, Validation, Playback
-com.mazelab.view                 6 classes       48 tests      Canvas math, geometry, CSS
-com.mazelab.e2e                  1 class         9 tests       Taguchi L9 matrix
-com.mazelab.adversarial (all)    5 classes       81 tests      Stress, extremes, null safety
--------------------------------------------------------------------------------
-TOTAL                            33 classes      365 tests     100% Pass Rate
--------------------------------------------------------------------------------
-```
-
-### Headless JavaFX Bootstrapping
-
-JavaFX components throw `IllegalStateException: Toolkit not initialized` if instantiated outside `Application.launch()`. MazeLab uses a thread-safe static bootstrapper in `JavaFxTestSupport`:
-
-```java
-public static synchronized void ensurePlatformInitialized() {
-    if (!initialized) {
-        try {
-            Platform.startup(() -> {});
-        } catch (IllegalStateException ignored) {
-            // Platform already initialized
-        }
-        initialized = true;
-    }
-}
-```
-
-### Taguchi Combinatorial Matrix & Invariant Testing
-
-To verify algorithm reliability across edge cases without testing all millions of combinations, MazeLab uses an orthogonal Taguchi $L_9(3^4)$ matrix testing:
-- **Dimensions**: Small ($15\times15$), Medium ($31\times31$), Large ($51\times51$).
-- **Generators**: DFS, Kruskal, Prim.
-- **Algorithms**: BFS, DFS, A*, Dijkstra, Greedy, Bidirectional.
-- **Topologies**: Standard spanning trees and braided loop graphs.
-
-Every single run verifies the **Mathematical Invariant**:
-$$\text{PathLength}(BFS) == \text{PathLength}(A^*) == \text{PathLength}(Dijkstra) == \text{PathLength}(Bidirectional) \le \text{PathLength}(DFS)$$
-
----
-
-## 10. Summary & Quick Reference
-
-| Command | Action |
-|:---|:---|
-| `.\mvnw.cmd clean test` | Runs the full 365-test verification suite |
-| `.\mvnw.cmd clean javafx:run` | Launches the interactive desktop application |
-| `.\mvnw.cmd clean package` | Compiles and builds `target/mazelab-1.0.0-SNAPSHOT.jar` |
-| `.\run.bat` | Convenient one-click launcher for Windows |
-
----
-*MazeLab — Engineered with precision in Java 17 & JavaFX.*
+JavaFX tests bootstrap the toolkit through `JavaFxTestSupport`. The pure engine tests can exercise the same solvers without launching the desktop app.

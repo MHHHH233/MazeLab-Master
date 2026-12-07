@@ -382,12 +382,68 @@
 }
 
 /* --- Viewport & Canvas Container --- */
+.maze-workspace {
+    -fx-background-color: -color-abyss;
+}
+
+.maze-toolbar {
+    -fx-padding: 8 10;
+    -fx-background-color: -color-carbon;
+}
+
+.maze-toolbar .combo-box,
+.maze-toolbar .combo-box-popup .list-view {
+    -fx-background-color: -color-obsidian;
+    -fx-border-color: -color-steel;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+}
+
+.maze-toolbar .combo-box .list-cell {
+    -fx-background-color: -color-obsidian;
+    -fx-text-fill: -color-snow;
+}
+
+.maze-toolbar .combo-box-popup .list-cell:filled:hover,
+.maze-toolbar .combo-box-popup .list-cell:filled:selected {
+    -fx-background-color: -color-deep-slate;
+}
+
+.maze-toolbar .combo-box .arrow {
+    -fx-background-color: -color-snow;
+}
+
+.maze-toolbar .combo-box:focused,
+.maze-toolbar .button:focused,
+.maze-toolbar .toggle-button:focused {
+    -fx-border-color: -color-node-cyan;
+}
+
 .canvas-viewport {
     -fx-background-color: -color-abyss;
     -fx-border-color: -color-charcoal;
     -fx-border-width: 1;
     -fx-padding: 4;
     -fx-alignment: CENTER;
+}
+
+.maze-workspace > .canvas-viewport {
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+
+.comparison-timing > .title,
+.comparison-timing > .content {
+    -fx-background-color: -color-carbon;
+    -fx-border-color: -color-charcoal;
+}
+
+.comparison-timing > .title > .text {
+    -fx-fill: -color-snow;
+}
+
+.comparison-timing > .title > .arrow-button > .arrow {
+    -fx-background-color: -color-snow;
 }
 
 /* --- ScrollBars --- */
@@ -538,6 +594,14 @@
     -fx-text-fill: -color-snow;
     -fx-padding: 4 10 4 10;
     -fx-alignment: CENTER_LEFT;
+}
+
+.comparison-dashboard .comparison-table .column-header {
+    -fx-padding: 8 5;
+}
+
+.comparison-dashboard .comparison-table .table-cell {
+    -fx-padding: 4 6;
 }
 
 /* --- Comparative BarChart --- */

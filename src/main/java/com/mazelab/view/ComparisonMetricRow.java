@@ -12,13 +12,21 @@ public class ComparisonMetricRow {
     private final String algorithmName;
     private final String status;
     private final int pathLength;
+    private final Integer movesVsBfs;
     private final int exploredCount;
     private final int frontierCount;
     private final double durationMillis;
 
     public ComparisonMetricRow(AlgorithmType algorithmType, SearchResult result) {
+        this(algorithmType, result, null);
+    }
+
+    public ComparisonMetricRow(AlgorithmType algorithmType, SearchResult result, SearchResult bfsBaseline) {
         this.algorithmType = algorithmType;
         this.algorithmName = algorithmType.getDisplayName();
+        this.movesVsBfs = result != null && result.pathFound() && bfsBaseline != null && bfsBaseline.pathFound()
+                ? result.getPathLength() - bfsBaseline.getPathLength()
+                : null;
         if (result != null) {
             this.status = result.pathFound() ? "SOLVED" : "NO PATH";
             this.pathLength = result.getPathLength();
@@ -40,6 +48,7 @@ public class ComparisonMetricRow {
         this.algorithmName = algorithmName;
         this.status = status;
         this.pathLength = pathLength;
+        this.movesVsBfs = null;
         this.exploredCount = exploredCount;
         this.frontierCount = frontierCount;
         this.durationMillis = durationMillis;
@@ -59,6 +68,10 @@ public class ComparisonMetricRow {
 
     public int getPathLength() {
         return pathLength;
+    }
+
+    public Integer getMovesVsBfs() {
+        return movesVsBfs;
     }
 
     public int getExploredCount() {

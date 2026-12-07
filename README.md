@@ -6,7 +6,7 @@
 [![JavaFX](https://img.shields.io/badge/JavaFX-17.0.10-blue.svg)](https://openjfx.io/)
 [![Maven](https://img.shields.io/badge/Maven-3.8%2B-red.svg)](https://maven.apache.org/)
 [![SQLite](https://img.shields.io/badge/SQLite-JDBC%203.45-blueviolet.svg)](https://github.com/xerial/sqlite-jdbc)
-[![Tests](https://img.shields.io/badge/Tests-365%20Passed-brightgreen.svg)](https://junit.org/junit5/)
+[![Tests](https://img.shields.io/badge/Tests-367%20Passed-brightgreen.svg)](https://junit.org/junit5/)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](#)
 [![Manual](https://img.shields.io/badge/Documentation-Technical%20Manual-orange.svg)](PROJECT_TECHNICAL_MANUAL.md)
 
@@ -39,7 +39,7 @@
 6. [Build, Run & Packaging Commands](#build-run--packaging-commands)
    - [Launching the Application](#launching-the-application)
    - [Running the Complete Test Suite](#running-the-complete-test-suite)
-   - [Packaging the Standalone JAR](#packaging-the-standalone-jar)
+   - [Packaging the Project JAR](#packaging-the-project-jar)
 7. [Comparison Dashboard & Benchmarking](#comparison-dashboard--benchmarking)
 8. [Reproducibility & Determinism Guide](#reproducibility--determinism-guide)
 9. [Project Directory Structure](#project-directory-structure)
@@ -346,89 +346,45 @@ Adapted from `DESIGN.md`, the UI embodies an engineering command-center aestheti
 
 ## Prerequisites & Toolchain Setup
 
-### System Requirements
-- **Java Development Kit (JDK)**: Java 17 LTS or newer (tested on Eclipse Temurin and Oracle JDK 17.0.x).
-- **Build Tool**: Apache Maven 3.8.0 or newer (tested on Maven 3.9.6).
-- **Operating System**: Windows 10/11, macOS (Intel/Apple Silicon), or Linux.
-- **Graphics**: Hardware acceleration supported by JavaFX (Direct3D on Windows, Metal/OpenGL on macOS/Linux).
+Install **Git**, **JDK 17**, and **Apache Maven 3.8 or newer**. Add Git and Maven to your PATH, and make sure Maven uses JDK 17. Open a new terminal and check:
 
-### Toolchain Environment Configuration
-
-#### PowerShell (Windows)
-```powershell
-# Set JDK and Maven environment paths
-$env:JAVA_HOME = "C:\Users\Amine\.jdks\jdk-17.0.21+9"
-$env:M2_HOME = "C:\Users\Amine\.maven\apache-maven-3.9.6"
-$env:PATH = "$env:JAVA_HOME\bin;$env:M2_HOME\bin;$env:PATH"
-
-# Verify toolchain versions
+```text
+git --version
 java -version
 mvn -version
 ```
-
-#### Bash / Zsh (Linux & macOS)
-```bash
-export JAVA_HOME="/path/to/jdk-17"
-export PATH="$JAVA_HOME/bin:$PATH"
-
-java -version
-mvn -version
-```
-
-#### Command Prompt (cmd.exe)
-```cmd
-set JAVA_HOME=C:\Users\Amine\.jdks\jdk-17.0.21+9
-set M2_HOME=C:\Users\Amine\.maven\apache-maven-3.9.6
-set PATH=%JAVA_HOME%\bin;%M2_HOME%\bin;%PATH%
-```
-
----
 
 ## Build, Run & Packaging Commands
 
 ### Launching the Application
 
-MazeLab utilizes the official `javafx-maven-plugin`. You do **not** need to manually download or install the JavaFX SDK; Maven resolves all native dependencies automatically:
+On the other PC, open a terminal in the folder where you want the project and run:
 
-```bash
-mvn clean javafx:run
+```text
+git clone https://github.com/MHHHH233/MazeLab-Master.git
+cd MazeLab-Master
+mvn javafx:run
 ```
 
-The application window will initialize at $1280 \times 800$ resolution with default grid size $31 \times 31$ and seed `42`.
+These commands work in Windows PowerShell and in a desktop terminal on macOS or Linux. The first run needs internet access so Maven can download JavaFX and the other dependencies. If GitHub asks you to sign in, use an account with access to the repository. On Windows, `.\run.bat` is also available from the project folder after Maven is installed.
+
+Choose **Run search** above the maze to try the default setup. Choose **Compare all 6** to compare the algorithms.
+
+![MazeLab showing the algorithm selector, Run search, and replay controls](docs/images/mazelab.png)
 
 ### Running the Complete Test Suite
 
-Execute all 266 unit, boundary, integration, and end-to-end tests:
-
-```bash
-mvn clean test
+```text
+mvn test
 ```
 
-Expected output:
-```
-[INFO] Results:
-[INFO] 
-[INFO] Tests run: 266, Failures: 0, Errors: 0, Skipped: 0
-[INFO] 
-[INFO] ------------------------------------------------------------------------
-[INFO] BUILD SUCCESS
-[INFO] ------------------------------------------------------------------------
+### Packaging the Project JAR
+
+```text
+mvn package
 ```
 
-### Packaging the Standalone JAR
-
-Compile, test, and package the application into a distribution JAR:
-
-```bash
-mvn clean package
-```
-
-To skip test execution during rapid packaging:
-```bash
-mvn package -DskipTests
-```
-
-The compiled binary will be placed at `target/mazelab-1.0.0-SNAPSHOT.jar`.
+Maven writes `target/mazelab-1.0.0-SNAPSHOT.jar`. Use `mvn javafx:run` to launch with the project's JavaFX dependencies.
 
 ---
 
@@ -591,7 +547,7 @@ c:\Users\Amine\Desktop\java_ethi_AI\
 
 ## Test Suite Inventory & Quality Assurance
 
-MazeLab contains an extensive automated test suite comprising **365 tests across 33 test classes**, covering 100% of functional requirements and edge cases.
+MazeLab contains an extensive automated test suite comprising **367 tests across 33 test source files**, covering the engine, JavaFX controls, persistence, and end-to-end scenarios.
 
 ### Test Coverage Hierarchy
 

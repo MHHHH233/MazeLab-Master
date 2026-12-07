@@ -37,8 +37,10 @@ import javafx.application.Platform;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleLongProperty;
 import javafx.beans.property.SimpleStringProperty;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Slider;
@@ -54,12 +56,13 @@ import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
+import javafx.util.StringConverter;
 
 import java.io.File;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Consumer;
 
 /**
  * Primary desktop UI controller for MazeLab.
@@ -97,13 +100,7 @@ public class MainController {
     @FXML private Label validationErrorLabel;
 
     // Algorithm Selection
-    @FXML private ToggleGroup algorithmGroup;
-    @FXML private ToggleButton btnBfs;
-    @FXML private ToggleButton btnDfs;
-    @FXML private ToggleButton btnAStar;
-    @FXML private ToggleButton btnDijkstra;
-    @FXML private ToggleButton btnGreedy;
-    @FXML private ToggleButton btnBidirectional;
+    @FXML private ComboBox<AlgorithmType> algorithmSelector;
 
     // New Generator & Scenario Controls
     @FXML private Button btnGenDfs;
@@ -119,14 +116,11 @@ public class MainController {
     @FXML private Button btnReset;
     @FXML private Button btnStep;
     @FXML private Button btnPlay;
-    @FXML private Button btnPause;
     @FXML private Slider speedSlider;
     @FXML private Label speedLabel;
     @FXML private Slider timelineSlider;
     @FXML private Label scrubberLabel;
     @FXML private ToggleButton btnToggleHeatmap;
-    @FXML private Label stepProgressLabel;
-    @FXML private Label playbackStateBadge;
 
     // Canvas Sandbox & Edit Controls
     @FXML private ToggleGroup editModeGroup;
@@ -147,7 +141,7 @@ public class MainController {
     }
 
     private EditMode currentEditMode = EditMode.VIEW;
-    private boolean isUserScrubbing = false;
+    private boolean updatingTimeline;
 
     // Execution Metrics Display
     @FXML private Label metricStatus;
@@ -208,6 +202,7 @@ public class MainController {
     private ComparisonChartView comparisonChartView;
     private SearchResult lastSearchResult;
     private Map<AlgorithmType, SearchResult> lastComparisonResults;
+    private Task<?> activeTask;
 
     private MazeDao mazeDao = new MazeDao();
     private ExecutionLogDao executionLogDao = new ExecutionLogDao();
@@ -265,8 +260,9 @@ public class MainController {
             playbackController.setOnStateChanged(this::updatePlaybackUI);
             playbackController.setOnStepChanged(this::updateStepProgressUI);
             playbackController.setOnCompleted(() -> {
-                updateStatus("PLAYBACK COMPLETED // " + selectedAlgorithm.getDisplayName());
-                updatePlaybackUI();
+                if (lastSearchResult != null && activeTask == null) {
+                    showSearchOutcome(lastSearchResult, "Replay complete");
+                }
             });
         }
 
@@ -280,10 +276,13 @@ public class MainController {
             btnStep.setOnAction(e -> onStepClicked());
         }
         if (btnPlay != null) {
-            btnPlay.setOnAction(e -> onPlayClicked());
-        }
-        if (btnPause != null) {
-            btnPause.setOnAction(e -> onPauseClicked());
+            btnPlay.setOnAction(e -> {
+                if (playbackController.getState() == PlaybackController.PlaybackState.PLAYING) {
+                    onPauseClicked();
+                } else {
+                    onPlayClicked();
+                }
+            });
         }
 
         if (speedSlider != null) {
@@ -293,8 +292,8 @@ public class MainController {
                 if (playbackController != null) {
                     playbackController.setSpeed(speedVal);
                 }
-                if (speedLabel != null) {
-                    speedLabel.setText(String.format("%.0fx", speedVal));
+                if (speedLabel != null && playbackController != null) {
+                    speedLabel.setText(String.format("%.0f/s", playbackController.getStepsPerSecond()));
                 }
             });
         }
@@ -332,24 +331,29 @@ public class MainController {
     }
 
     private void setupAlgorithmSelection() {
-        if (algorithmGroup != null) {
-            algorithmGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
-                if (newToggle == btnBfs) {
-                    selectAlgorithm(AlgorithmType.BFS);
-                } else if (newToggle == btnDfs) {
-                    selectAlgorithm(AlgorithmType.DFS);
-                } else if (newToggle == btnAStar) {
-                    selectAlgorithm(AlgorithmType.ASTAR);
-                } else if (newToggle == btnDijkstra) {
-                    selectAlgorithm(AlgorithmType.DIJKSTRA);
-                } else if (newToggle == btnGreedy) {
-                    selectAlgorithm(AlgorithmType.GREEDY_BEST_FIRST);
-                } else if (newToggle == btnBidirectional) {
-                    selectAlgorithm(AlgorithmType.BIDIRECTIONAL_BFS);
+        if (algorithmSelector != null) {
+            algorithmSelector.getItems().setAll(AlgorithmType.values());
+            algorithmSelector.setConverter(new StringConverter<>() {
+                @Override
+                public String toString(AlgorithmType algorithm) {
+                    return algorithm == null ? "" : algorithm.getDisplayName();
+                }
+
+                @Override
+                public AlgorithmType fromString(String text) {
+                    return algorithmSelector.getItems().stream()
+                            .filter(algorithm -> algorithm.getDisplayName().equals(text))
+                            .findFirst().orElse(null);
+                }
+            });
+            algorithmSelector.setValue(selectedAlgorithm);
+            algorithmSelector.valueProperty().addListener((obs, oldValue, newValue) -> {
+                if (newValue != null && newValue != selectedAlgorithm) {
+                    selectAlgorithm(newValue);
                 }
             });
         }
-        updateAlgorithmOverview(AlgorithmType.BFS);
+        updateAlgorithmOverview(selectedAlgorithm);
     }
 
     private void setupAdvancedGenerators() {
@@ -357,28 +361,24 @@ public class MainController {
             btnGenDfs.setOnAction(e -> {
                 this.generator = new RandomizedDfsGenerator();
                 onGenerateClicked();
-                updateStatus("GENERATOR: Randomized Depth-First Walk");
             });
         }
         if (btnGenKruskal != null) {
             btnGenKruskal.setOnAction(e -> {
                 this.generator = new KruskalGenerator();
                 onGenerateClicked();
-                updateStatus("GENERATOR: Kruskal's Minimum Spanning Tree");
             });
         }
         if (btnGenPrim != null) {
             btnGenPrim.setOnAction(e -> {
                 this.generator = new PrimGenerator();
                 onGenerateClicked();
-                updateStatus("GENERATOR: Prim's Radial Growth");
             });
         }
         if (btnGenRecDiv != null) {
             btnGenRecDiv.setOnAction(e -> {
                 this.generator = new RecursiveDivisionGenerator();
                 onGenerateClicked();
-                updateStatus("GENERATOR: Recursive Chamber Division");
             });
         }
         if (btnScenarioTrap != null) {
@@ -453,33 +453,22 @@ public class MainController {
 
     private void setupTimelineScrubber() {
         if (timelineSlider != null) {
-            timelineSlider.setMin(0);
-            timelineSlider.setMax(0);
-            timelineSlider.setValue(0);
-
-            timelineSlider.valueChangingProperty().addListener((obs, wasChanging, isChanging) -> {
-                isUserScrubbing = isChanging;
-                if (!isChanging && playbackController != null) {
-                    playbackController.seekToStep((int) timelineSlider.getValue());
+            timelineSlider.setBlockIncrement(1);
+            timelineSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
+                int step = (int) Math.round(newVal.doubleValue());
+                if (!updatingTimeline && playbackController != null && step != playbackController.getCurrentStep()) {
+                    playbackController.seekToStep(step);
                 }
             });
-
-            timelineSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
-                if (isUserScrubbing && playbackController != null) {
-                    playbackController.seekToStep(newVal.intValue());
-                }
-                if (scrubberLabel != null && playbackController != null) {
-                    scrubberLabel.setText(String.format("%d / %d", newVal.intValue(), playbackController.getTotalSteps()));
+            timelineSlider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
+                if (!changing && playbackController != null) {
+                    updateStepProgressUI(playbackController.getCurrentStep());
                 }
             });
         }
 
         if (btnToggleHeatmap != null && mazeCanvas != null) {
-            btnToggleHeatmap.setOnAction(e -> {
-                boolean active = btnToggleHeatmap.isSelected();
-                mazeCanvas.setHeatmapMode(active);
-                updateStatus(active ? "RADAR HEATMAP OVERLAY: ACTIVATED" : "RADAR HEATMAP OVERLAY: DEACTIVATED");
-            });
+            btnToggleHeatmap.setOnAction(e -> mazeCanvas.setHeatmapMode(btnToggleHeatmap.isSelected()));
         }
     }
 
@@ -503,36 +492,26 @@ public class MainController {
         switch (currentEditMode) {
             case DRAW_WALL -> {
                 if (currentMaze.isOpen(r, c) && !pos.equals(currentMaze.getStart()) && !pos.equals(currentMaze.getGoal())) {
-                    currentMaze = currentMaze.withCell(r, c, CellType.WALL);
-                    mazeCanvas.renderMaze(currentMaze);
-                    invalidatePlaybackState();
+                    setMaze(currentMaze.withCell(r, c, CellType.WALL));
                     updateStatus(String.format("EDITED: Placed wall at (%d, %d)", r, c));
                 }
             }
             case ERASE_WALL -> {
                 if (currentMaze.isWall(r, c)) {
-                    currentMaze = currentMaze.withCell(r, c, CellType.OPEN);
-                    mazeCanvas.renderMaze(currentMaze);
-                    invalidatePlaybackState();
+                    setMaze(currentMaze.withCell(r, c, CellType.OPEN));
                     updateStatus(String.format("EDITED: Carved passage at (%d, %d)", r, c));
                 }
             }
             case SET_START -> {
                 if (currentMaze.isOpen(r, c) && !pos.equals(currentMaze.getGoal())) {
-                    currentMaze = currentMaze.withStartAndGoal(pos, currentMaze.getGoal());
-                    mazeCanvas.renderMaze(currentMaze);
-                    invalidatePlaybackState();
+                    setMaze(currentMaze.withStartAndGoal(pos, currentMaze.getGoal()));
                     updateStatus(String.format("START RELOCATED: (%d, %d)", r, c));
-                    updateMazeInfoLabel();
                 }
             }
             case SET_GOAL -> {
                 if (currentMaze.isOpen(r, c) && !pos.equals(currentMaze.getStart())) {
-                    currentMaze = currentMaze.withStartAndGoal(currentMaze.getStart(), pos);
-                    mazeCanvas.renderMaze(currentMaze);
-                    invalidatePlaybackState();
+                    setMaze(currentMaze.withStartAndGoal(currentMaze.getStart(), pos));
                     updateStatus(String.format("GOAL RELOCATED: (%d, %d)", r, c));
-                    updateMazeInfoLabel();
                 }
             }
             case VIEW -> {}
@@ -541,11 +520,17 @@ public class MainController {
 
     public void setMaze(Maze newMaze) {
         if (newMaze == null) return;
+        cancelActiveTask();
         this.currentMaze = newMaze;
         if (mazeCanvas != null) {
             mazeCanvas.renderMaze(newMaze);
         }
         invalidatePlaybackState();
+        lastComparisonResults = null;
+        if (comparisonChartView != null && !comparisonChartView.getTableData().isEmpty()) {
+            comparisonChartView.updateResults(Map.of());
+        }
+        updateTaskControls();
         updateMazeInfoLabel();
     }
 
@@ -806,7 +791,7 @@ public class MainController {
     public void onExportCsvClicked() {
         Map<AlgorithmType, SearchResult> toExport = (lastComparisonResults != null && !lastComparisonResults.isEmpty())
                 ? lastComparisonResults
-                : (lastSearchResult != null ? Map.of(selectedAlgorithm, lastSearchResult) : null);
+                : (lastSearchResult != null ? Map.of(lastSearchResult.algorithm(), lastSearchResult) : null);
 
         if (toExport == null) {
             updateStatus("NO TELEMETRY AVAILABLE TO EXPORT. SOLVE A MAZE OR RUN BENCHMARK FIRST.");
@@ -931,97 +916,54 @@ public class MainController {
         }
 
         clearValidationError();
-        long seed = parseSeed(seedText);
-        this.currentSeed = seed;
-
-        // Invalidate active playback state on generation
-        invalidatePlaybackState();
-
-        runGenerationInBackground(valResult.rows(), valResult.cols(), seed);
+        runGenerationInBackground(valResult.rows(), valResult.cols(), parseSeed(seedText));
     }
 
     public void runGenerationInBackground(int rows, int cols, long seed) {
-        setTaskProgressVisible(true);
-        updateStatus(String.format("GENERATING MAZE // %dx%d (SEED: %d)...", rows, cols, seed));
-        if (btnGenerate != null) btnGenerate.setDisable(true);
+        cancelActiveTask();
+        invalidatePlaybackState();
+        updateStatus(String.format("Generating %d x %d maze (seed %d)...", rows, cols, seed));
 
-        MazeGenerationTask task = new MazeGenerationTask(generator, rows, cols, seed);
-
-        task.setOnSucceeded(e -> {
-            setTaskProgressVisible(false);
-            if (btnGenerate != null) btnGenerate.setDisable(false);
-
-            this.currentMaze = task.getValue();
-            if (mazeCanvas != null) {
-                mazeCanvas.renderMaze(currentMaze);
-            }
+        startTask(new MazeGenerationTask(generator, rows, cols, seed), maze -> {
+            currentSeed = seed;
+            setMaze(maze);
             if (mainTabPane != null && tabMaze != null) {
                 mainTabPane.getSelectionModel().select(tabMaze);
             }
-
-            updateStatus(String.format("MAZE GENERATED // %dx%d (SEED: %d) // READY", rows, cols, seed));
-            if (mazeInfoLabel != null) {
-                mazeInfoLabel.setText(String.format("%dx%d Grid | %d Seed | Start (1,1) | Goal (%d,%d)",
-                        rows, cols, seed, rows - 2, cols - 2));
-            }
-        });
-
-        task.setOnFailed(e -> {
-            setTaskProgressVisible(false);
-            if (btnGenerate != null) btnGenerate.setDisable(false);
-            updateStatus("GENERATION FAILED: " + task.getException().getMessage());
-        });
-
-        new Thread(task).start();
+            updateStatus(String.format("Maze generated (%d x %d, seed %d)", rows, cols, seed));
+        }, "Generation failed");
     }
 
     /**
      * Synchronous maze generation for initial setup and unit test execution.
      */
     public void generateAndRenderMaze(int rows, int cols, long seed) {
-        invalidatePlaybackState();
-
-        this.currentSeed = seed;
-        this.currentMaze = generator.generate(rows, cols, seed);
-
-        if (mazeCanvas != null) {
-            mazeCanvas.renderMaze(currentMaze);
-        }
-
-        updateStatus(String.format("MAZE GENERATED // %dx%d (SEED: %d) // READY", rows, cols, seed));
-        if (mazeInfoLabel != null) {
-            mazeInfoLabel.setText(String.format("%dx%d Grid | %d Seed | Start (1,1) | Goal (%d,%d)",
-                    rows, cols, seed, rows - 2, cols - 2));
-        }
+        Maze maze = generator.generate(rows, cols, seed);
+        currentSeed = seed;
+        setMaze(maze);
+        updateStatus(String.format("Maze generated (%d x %d, seed %d)", rows, cols, seed));
     }
 
     /**
-     * Solves the current maze in background and automatically begins playback animation.
+     * Searches the current maze on a worker thread and replays the recorded events.
      */
     @FXML
     public void onSolvePlayClicked() {
+        if (activeTask != null) return;
         if (currentMaze == null) {
             showValidationError("No maze generated. Please generate a maze first.");
             return;
         }
 
         clearValidationError();
-        setTaskProgressVisible(true);
-        updateStatus(String.format("SOLVING // %s...", selectedAlgorithm.getDisplayName()));
-        if (btnSolvePlay != null) btnSolvePlay.setDisable(true);
-
+        invalidatePlaybackState();
+        updateStatus("Searching with " + selectedAlgorithm.getDisplayName() + "...");
         if (mainTabPane != null && tabMaze != null) {
             mainTabPane.getSelectionModel().select(tabMaze);
         }
 
-        MazeSolverTask task = new MazeSolverTask(createSolver(selectedAlgorithm), currentMaze);
-
-        task.setOnSucceeded(e -> {
-            setTaskProgressVisible(false);
-            if (btnSolvePlay != null) btnSolvePlay.setDisable(false);
-
-            SearchResult result = task.getValue();
-            this.lastSearchResult = result;
+        startTask(new MazeSolverTask(createSolver(selectedAlgorithm), currentMaze), result -> {
+            lastSearchResult = result;
             updateMetrics(result);
             logExecutionToDb(result);
 
@@ -1029,75 +971,77 @@ public class MainController {
                 playbackController.setEvents(result.events());
                 playbackController.play();
             }
-
-            updateStatus(String.format("SOLVED IN %.2f ms // %d EVENTS // PLAYING",
-                    result.getDurationMillis(), result.events().size()));
-        });
-
-        task.setOnFailed(e -> {
-            setTaskProgressVisible(false);
-            if (btnSolvePlay != null) btnSolvePlay.setDisable(false);
-            updateStatus("SOLVE FAILED: " + task.getException().getMessage());
-        });
-
-        new Thread(task).start();
+            showSearchOutcome(result, null);
+        }, "Search failed");
     }
 
     /**
-     * Executes BFS, DFS, and A* concurrently off the UI thread and updates comparison dashboard.
+     * Compares all six algorithms on the same immutable maze snapshot.
      */
     @FXML
     public void onCompareAllClicked() {
+        if (activeTask != null) return;
         if (currentMaze == null) {
             showValidationError("No maze generated. Please generate a maze first.");
             return;
         }
 
         clearValidationError();
-        setTaskProgressVisible(true);
-        updateStatus("RUNNING BENCHMARK ACROSS ALL PATHFINDING ALGORITHMS...");
-        if (btnCompareAll != null) btnCompareAll.setDisable(true);
-
+        onPauseClicked();
+        updateStatus("Comparing all six algorithms...");
         ComparisonBenchmarkTask task = new ComparisonBenchmarkTask(
-                currentMaze,
-                currentMaze.getStart(),
-                currentMaze.getGoal(),
-                ComparisonBenchmarkTask.ALL_ALGORITHMS
-        );
+                currentMaze, currentMaze.getStart(), currentMaze.getGoal(), ComparisonBenchmarkTask.ALL_ALGORITHMS);
 
-        task.setOnSucceeded(e -> {
-            setTaskProgressVisible(false);
-            if (btnCompareAll != null) btnCompareAll.setDisable(false);
-
-            Map<AlgorithmType, SearchResult> results = task.getValue();
-            this.lastComparisonResults = results;
-
+        startTask(task, results -> {
+            lastComparisonResults = results;
             if (comparisonChartView != null) {
                 comparisonChartView.updateResults(results);
             }
-
             if (mainTabPane != null && tabComparison != null) {
                 mainTabPane.getSelectionModel().select(tabComparison);
             }
 
             logComparisonResultsToDb(results);
-            updateStatus("BENCHMARK COMPLETED // ALL ALGORITHMS EVALUATED");
-        });
+            updateStatus("Comparison complete");
+        }, "Comparison failed");
+    }
 
+    private <T> void startTask(Task<T> task, Consumer<T> onSuccess, String errorPrefix) {
+        activeTask = task;
+        updateTaskControls();
+        task.setOnSucceeded(e -> {
+            if (task != activeTask) return;
+            activeTask = null;
+            updateTaskControls();
+            onSuccess.accept(task.getValue());
+        });
         task.setOnFailed(e -> {
-            setTaskProgressVisible(false);
-            if (btnCompareAll != null) btnCompareAll.setDisable(false);
-            updateStatus("BENCHMARK FAILED: " + task.getException().getMessage());
+            if (task != activeTask) return;
+            activeTask = null;
+            updateTaskControls();
+            updateStatus(errorPrefix + ": " + task.getException().getMessage());
         });
+        Thread worker = new Thread(task, "mazelab-worker");
+        worker.setDaemon(true);
+        worker.start();
+    }
 
-        new Thread(task).start();
+    private void cancelActiveTask() {
+        if (activeTask != null) {
+            Task<?> task = activeTask;
+            activeTask = null;
+            task.cancel();
+            updateTaskControls();
+        }
     }
 
     public void onResetClicked() {
         if (playbackController != null) {
             playbackController.reset();
         }
-        updateStatus("PLAYBACK RESET // READY");
+        if (lastSearchResult != null && activeTask == null) {
+            showSearchOutcome(lastSearchResult, "Replay rewound");
+        }
     }
 
     public void onStepClicked() {
@@ -1109,6 +1053,9 @@ public class MainController {
     public void onPlayClicked() {
         if (playbackController != null) {
             playbackController.play();
+            if (lastSearchResult != null && activeTask == null) {
+                showSearchOutcome(lastSearchResult, null);
+            }
         }
     }
 
@@ -1122,21 +1069,28 @@ public class MainController {
      * Switches the active search algorithm and updates the educational overview.
      */
     public void selectAlgorithm(AlgorithmType algorithm) {
+        if (activeTask instanceof MazeSolverTask) {
+            cancelActiveTask();
+        }
         this.selectedAlgorithm = algorithm;
+        if (algorithmSelector != null) {
+            algorithmSelector.setValue(algorithm);
+        }
         updateAlgorithmOverview(algorithm);
         invalidatePlaybackState();
-        updateStatus(String.format("SELECTED: %s // READY TO SOLVE", algorithm.getDisplayName()));
+        if (activeTask == null) {
+            updateStatus("Selected " + algorithm.getDisplayName() + " \u00b7 Ready to search");
+        }
     }
 
     /**
      * Aborts active playback, clears event queues, resets metrics, and clears canvas overlays.
      */
     public void invalidatePlaybackState() {
+        lastSearchResult = null;
         if (playbackController != null) {
-            playbackController.reset();
-            playbackController.setEvents(Collections.emptyList());
-        }
-        if (mazeCanvas != null) {
+            playbackController.setEvents(List.of());
+        } else if (mazeCanvas != null) {
             mazeCanvas.clearOverlay();
         }
         resetMetrics();
@@ -1152,29 +1106,28 @@ public class MainController {
             case BFS -> {
                 algorithmOverviewTitle.setText("Breadth-First Search (BFS)");
                 algorithmOverviewDesc.setText(
-                        "Guarantees the shortest path on unweighted graphs. " +
-                        "Explores outward in uniform concentric waves using a FIFO queue. " +
-                        "Exhaustive exploration volume with high frontier expansion."
+                        "Uses a FIFO queue to explore in order of distance from the start. " +
+                        "It finds a shortest path when each move has the same cost."
                 );
-                if (guaranteeBadge != null) guaranteeBadge.setText("SHORTEST PATH: GUARANTEED");
+                if (guaranteeBadge != null) guaranteeBadge.setText("Shortest path guaranteed");
                 if (dataStructureBadge != null) dataStructureBadge.setText("STRUCTURE: FIFO QUEUE");
             }
             case DFS -> {
                 algorithmOverviewTitle.setText("Depth-First Search (DFS)");
                 algorithmOverviewDesc.setText(
                         "Performs deep exploration along each branch before backtracking using a LIFO stack. " +
-                        "Memory efficient and fast on simple topologies, but the discovered path is not optimal."
+                        "It can reach the goal quickly, but it may take a longer route."
                 );
-                if (guaranteeBadge != null) guaranteeBadge.setText("SHORTEST PATH: NOT OPTIMAL");
+                if (guaranteeBadge != null) guaranteeBadge.setText("Shortest path not guaranteed");
                 if (dataStructureBadge != null) dataStructureBadge.setText("STRUCTURE: LIFO STACK");
             }
             case ASTAR -> {
                 algorithmOverviewTitle.setText("A* Search (Manhattan)");
                 algorithmOverviewDesc.setText(
                         "Optimal, targeted pathfinding guided by the Manhattan distance heuristic f(n) = g(n) + h(n). " +
-                        "Prioritizes nodes directed towards the goal, drastically reducing explored cell volume."
+                        "It can focus the search and expand fewer cells than BFS."
                 );
-                if (guaranteeBadge != null) guaranteeBadge.setText("SHORTEST PATH: GUARANTEED");
+                if (guaranteeBadge != null) guaranteeBadge.setText("Shortest path guaranteed");
                 if (dataStructureBadge != null) dataStructureBadge.setText("STRUCTURE: PRIORITY QUEUE");
             }
             case DIJKSTRA -> {
@@ -1183,28 +1136,38 @@ public class MainController {
                         "Guarantees shortest paths by evaluating exact path cost f(n) = g(n) with zero heuristic bias. " +
                         "Expands outward in uniform concentric rings, using a Priority Queue."
                 );
-                if (guaranteeBadge != null) guaranteeBadge.setText("SHORTEST PATH: GUARANTEED");
+                if (guaranteeBadge != null) guaranteeBadge.setText("Shortest path guaranteed");
                 if (dataStructureBadge != null) dataStructureBadge.setText("STRUCTURE: PRIORITY QUEUE");
             }
             case GREEDY_BEST_FIRST -> {
                 algorithmOverviewTitle.setText("Greedy Best-First Search");
                 algorithmOverviewDesc.setText(
-                        "Aggressively expands nodes estimated to be closest to the goal using f(n) = h(n). " +
-                        "Extremely fast in open spaces, but easily deceived by concave traps and does not guarantee shortest path."
+                        "Expands the cell that appears closest to the goal using f(n) = h(n). " +
+                        "Walls can make that estimate misleading and lead to longer routes."
                 );
-                if (guaranteeBadge != null) guaranteeBadge.setText("SHORTEST PATH: NOT OPTIMAL");
+                if (guaranteeBadge != null) guaranteeBadge.setText("Shortest path not guaranteed");
                 if (dataStructureBadge != null) dataStructureBadge.setText("STRUCTURE: PRIORITY QUEUE");
             }
             case BIDIRECTIONAL_BFS -> {
                 algorithmOverviewTitle.setText("Bidirectional BFS");
                 algorithmOverviewDesc.setText(
-                        "Expands two simultaneous search frontiers from Start and Goal until they meet in the middle. " +
-                        "Drastically cuts explored node volume by searching two smaller subgraphs of depth d/2."
+                        "Searches from Start and Goal until their visited cells intersect. " +
+                        "On some layouts this reduces the number of cells explored."
                 );
-                if (guaranteeBadge != null) guaranteeBadge.setText("SHORTEST PATH: GUARANTEED");
+                if (guaranteeBadge != null) guaranteeBadge.setText("Shortest path guaranteed");
                 if (dataStructureBadge != null) dataStructureBadge.setText("STRUCTURE: DUAL QUEUES");
             }
         }
+    }
+
+    private static String searchOutcome(SearchResult result) {
+        return result.pathFound() ? "Solved" : "No path";
+    }
+
+    private void showSearchOutcome(SearchResult result, String replayStatus) {
+        String text = String.format("%s \u00b7 %s \u00b7 %.2f ms", searchOutcome(result),
+                result.algorithm().getDisplayName(), result.getDurationMillis());
+        updateStatus(replayStatus == null ? text : text + " \u00b7 " + replayStatus);
     }
 
     public void updateMetrics(SearchResult result) {
@@ -1214,13 +1177,9 @@ public class MainController {
         }
 
         if (metricStatus != null) {
-            metricStatus.setText(result.pathFound() ? "SOLVED" : "NO PATH");
-            if (result.pathFound()) {
-                metricStatus.getStyleClass().removeAll("metric-val-orange", "metric-val-steel");
-                if (!metricStatus.getStyleClass().contains("metric-val-green")) {
-                    metricStatus.getStyleClass().add("metric-val-green");
-                }
-            }
+            metricStatus.setText(searchOutcome(result));
+            metricStatus.getStyleClass().removeAll("metric-val-green", "metric-val-orange");
+            metricStatus.getStyleClass().add(result.pathFound() ? "metric-val-green" : "metric-val-orange");
         }
         if (metricDuration != null) {
             metricDuration.setText(String.format("%.2f ms", result.getDurationMillis()));
@@ -1232,12 +1191,15 @@ public class MainController {
             metricFrontier.setText(String.valueOf(result.frontierCount()));
         }
         if (metricPathLength != null) {
-            metricPathLength.setText(String.valueOf(result.getPathLength()));
+            metricPathLength.setText(result.pathFound() ? String.valueOf(result.getPathLength()) : "\u2014");
         }
     }
 
     public void resetMetrics() {
-        if (metricStatus != null) metricStatus.setText("READY");
+        if (metricStatus != null) {
+            metricStatus.setText("Ready");
+            metricStatus.getStyleClass().removeAll("metric-val-green", "metric-val-orange");
+        }
         if (metricDuration != null) metricDuration.setText("0.00 ms");
         if (metricExplored != null) metricExplored.setText("0");
         if (metricFrontier != null) metricFrontier.setText("0");
@@ -1253,47 +1215,51 @@ public class MainController {
         int total = playbackController.getTotalSteps();
         int step = playbackController.getCurrentStep();
 
-        if (playbackStateBadge != null) {
-            playbackStateBadge.setText(state.name());
-        }
-
-        if (stepProgressLabel != null) {
-            stepProgressLabel.setText(String.format("STEP: %d / %d", step, total));
-        }
-
         if (btnPlay != null) {
-            btnPlay.setDisable(state == PlaybackController.PlaybackState.PLAYING || total == 0);
-        }
-        if (btnPause != null) {
-            btnPause.setDisable(state != PlaybackController.PlaybackState.PLAYING);
+            String label = switch (state) {
+                case PLAYING -> "Pause";
+                case COMPLETED -> "Replay";
+                default -> "Play";
+            };
+            btnPlay.setText(label);
+            btnPlay.setDisable(total == 0);
         }
         if (btnStep != null) {
             btnStep.setDisable(total == 0 || step >= total);
         }
         if (btnReset != null) {
-            btnReset.setDisable(total == 0 && step == 0);
+            btnReset.setDisable(step == 0 && state != PlaybackController.PlaybackState.PLAYING);
+        }
+        if (timelineSlider != null) {
+            timelineSlider.setDisable(total == 0);
         }
     }
 
     private void updateStepProgressUI(int currentStep) {
         int total = (playbackController != null) ? playbackController.getTotalSteps() : 0;
-        if (stepProgressLabel != null) {
-            stepProgressLabel.setText(String.format("STEP: %d / %d", currentStep, total));
-        }
         if (scrubberLabel != null) {
             scrubberLabel.setText(String.format("%d / %d", currentStep, total));
         }
-        if (timelineSlider != null && !isUserScrubbing) {
+        if (timelineSlider != null) {
+            updatingTimeline = true;
             timelineSlider.setMax(total);
-            timelineSlider.setValue(currentStep);
+            if (!timelineSlider.isValueChanging()) {
+                timelineSlider.setValue(currentStep);
+            }
+            updatingTimeline = false;
         }
+        updatePlaybackUI();
     }
 
-    private void setTaskProgressVisible(boolean visible) {
+    private void updateTaskControls() {
+        boolean busy = activeTask != null;
+        if (btnSolvePlay != null) btnSolvePlay.setDisable(busy || currentMaze == null);
+        if (btnCompareAll != null) btnCompareAll.setDisable(busy || currentMaze == null);
+        if (btnGenerate != null) btnGenerate.setDisable(activeTask instanceof MazeGenerationTask);
         if (taskProgressBar != null) {
-            taskProgressBar.setVisible(visible);
-            taskProgressBar.setManaged(visible);
-            taskProgressBar.setProgress(visible ? -1 : 0);
+            taskProgressBar.setVisible(busy);
+            taskProgressBar.setManaged(busy);
+            taskProgressBar.setProgress(busy ? -1 : 0);
         }
     }
 

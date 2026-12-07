@@ -3,6 +3,7 @@ package com.mazelab.view;
 import com.mazelab.JavaFxTestSupport;
 import com.mazelab.generator.RandomizedDfsGenerator;
 import com.mazelab.model.Maze;
+import com.mazelab.model.Position;
 import com.mazelab.solver.AStarSearch;
 import com.mazelab.solver.AlgorithmType;
 import com.mazelab.solver.BreadthFirstSearch;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -79,18 +81,17 @@ class ComparisonDashboardTest {
     class ChartViewComponentTests {
 
         @Test
-        @DisplayName("createMetricsTable configures all 6 columns")
-        void tableConfiguredWithSixColumns() {
+        @DisplayName("The comparison leads with path length, the BFS baseline, and explored cells")
+        void tableLeadsWithPathAndSearchEffort() {
             TableView<ComparisonMetricRow> table = ComparisonChartView.createMetricsTable();
             assertNotNull(table);
-            assertEquals(6, table.getColumns().size());
+            assertEquals(7, table.getColumns().size());
 
             assertEquals("ALGORITHM", table.getColumns().get(0).getText());
-            assertEquals("STATUS", table.getColumns().get(1).getText());
-            assertEquals("PATH LENGTH", table.getColumns().get(2).getText());
-            assertEquals("EXPLORED COUNT", table.getColumns().get(3).getText());
-            assertEquals("FRONTIER COUNT", table.getColumns().get(4).getText());
-            assertEquals("DURATION", table.getColumns().get(5).getText());
+            assertEquals("PATH LENGTH", table.getColumns().get(1).getText());
+            assertEquals("VS BFS", table.getColumns().get(2).getText());
+            assertEquals("EXPLORED", table.getColumns().get(3).getText());
+            assertEquals("TIME", table.getColumns().get(6).getText());
         }
 
         @Test
@@ -142,13 +143,13 @@ class ComparisonDashboardTest {
             assertEquals(3, view.getExploredSeries().getData().size());
             assertEquals("BFS", view.getExploredSeries().getData().get(0).getXValue());
             assertEquals("DFS", view.getExploredSeries().getData().get(1).getXValue());
-            assertEquals("ASTAR", view.getExploredSeries().getData().get(2).getXValue());
+            assertEquals("A*", view.getExploredSeries().getData().get(2).getXValue());
 
             // Verify Duration Chart Series Data
             assertEquals(3, view.getDurationSeries().getData().size());
             assertEquals("BFS", view.getDurationSeries().getData().get(0).getXValue());
             assertEquals("DFS", view.getDurationSeries().getData().get(1).getXValue());
-            assertEquals("ASTAR", view.getDurationSeries().getData().get(2).getXValue());
+            assertEquals("A*", view.getDurationSeries().getData().get(2).getXValue());
         }
 
         @Test
@@ -162,6 +163,29 @@ class ComparisonDashboardTest {
 
             view.updateResults(Map.of());
             assertTrue(view.getTableData().isEmpty());
+        }
+
+        @Test
+        void comparesOnlySuccessfulPathsAgainstAnAvailableBfsBaseline() {
+            Position start = new Position(1, 1);
+            Position goal = new Position(1, 2);
+            SearchResult bfs = new SearchResult(AlgorithmType.BFS, true, List.of(start, goal), 2, 2, 10, List.of());
+            SearchResult dfs = new SearchResult(AlgorithmType.DFS, true,
+                    List.of(start, new Position(2, 1), new Position(2, 2), goal), 4, 4, 10, List.of());
+            SearchResult noPath = new SearchResult(AlgorithmType.ASTAR, false, List.of(), 1, 1, 10, List.of());
+            ComparisonChartView view = new ComparisonChartView();
+
+            view.updateResults(Map.of(AlgorithmType.BFS, bfs, AlgorithmType.DFS, dfs, AlgorithmType.ASTAR, noPath));
+            assertEquals(0, view.getTableData().get(0).getMovesVsBfs());
+            assertEquals(2, view.getTableData().get(1).getMovesVsBfs());
+            assertNull(view.getTableData().get(2).getMovesVsBfs());
+            assertNull(view.getTable().getColumns().get(1).getCellData(2));
+
+            view.updateResults(Map.of(AlgorithmType.DFS, dfs));
+            assertNull(view.getTableData().get(0).getMovesVsBfs());
+            view.updateResults(Map.of(AlgorithmType.BFS,
+                    new SearchResult(AlgorithmType.BFS, false, List.of(), 1, 1, 10, List.of())));
+            assertNull(view.getTableData().get(0).getMovesVsBfs());
         }
     }
 }

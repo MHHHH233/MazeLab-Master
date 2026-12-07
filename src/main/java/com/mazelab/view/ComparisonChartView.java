@@ -2,6 +2,7 @@ package com.mazelab.view;
 
 import com.mazelab.solver.AlgorithmType;
 import com.mazelab.solver.SearchResult;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
@@ -14,12 +15,12 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TitledPane;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -53,38 +54,36 @@ public class ComparisonChartView extends VBox {
         getStyleClass().add("comparison-dashboard");
         setPadding(new Insets(16));
 
-        // 1. Tabular Summary Card
-        this.table = createMetricsTable();
-        this.table.setItems(tableData);
-        VBox tableCard = wrapInCard("ALGORITHM BENCHMARK SUMMARY TABLE", table);
-        tableCard.setPrefHeight(170);
-        tableCard.setMinHeight(150);
+        table = createMetricsTable();
+        table.setItems(tableData);
+        VBox tableCard = wrapInCard("Path length and search effort", table);
+        tableCard.setPrefHeight(250);
+        tableCard.setMinHeight(250);
 
-        // 2. Charts Container (Explored Cells & Duration side-by-side)
-        this.exploredChart = createExploredChart();
-        this.durationChart = createDurationChart();
+        exploredChart = createExploredChart();
+        durationChart = createDurationChart();
 
-        this.exploredSeries = new XYChart.Series<>();
-        this.exploredSeries.setName("Explored Cells");
-        this.exploredChart.getData().add(exploredSeries);
+        exploredSeries = new XYChart.Series<>();
+        exploredSeries.setName("Explored cells");
+        exploredChart.getData().add(exploredSeries);
+        VBox exploredCard = wrapInCard("Cells explored", exploredChart);
+        VBox.setVgrow(exploredCard, Priority.ALWAYS);
 
-        this.durationSeries = new XYChart.Series<>();
-        this.durationSeries.setName("Duration (ms)");
-        this.durationChart.getData().add(durationSeries);
+        durationSeries = new XYChart.Series<>();
+        durationSeries.setName("Duration (ms)");
+        durationChart.getData().add(durationSeries);
+        durationChart.setMinHeight(100);
+        durationChart.setPrefHeight(125);
+        TitledPane timing = new TitledPane("Single-run timing", durationChart);
+        timing.getStyleClass().add("comparison-timing");
+        timing.setExpanded(false);
+        timing.setAnimated(false);
 
-        VBox chartCard1 = wrapInCard("EXPLORED CELLS COMPARISON (LOWER IS BETTER)", exploredChart);
-        VBox chartCard2 = wrapInCard("EXECUTION TIME COMPARISON (MS)", durationChart);
-
-        HBox chartsRow = new HBox(16, chartCard1, chartCard2);
-        HBox.setHgrow(chartCard1, Priority.ALWAYS);
-        HBox.setHgrow(chartCard2, Priority.ALWAYS);
-        VBox.setVgrow(chartsRow, Priority.ALWAYS);
-
-        getChildren().addAll(tableCard, chartsRow);
+        getChildren().addAll(tableCard, exploredCard, timing);
     }
 
     /**
-     * Updates the table and charts with results from a benchmark run across BFS, DFS, and A*.
+     * Displays results for the available algorithms, with BFS as the shortest-path baseline.
      *
      * @param results map of algorithm types to their SearchResults
      */
@@ -106,19 +105,25 @@ public class ComparisonChartView extends VBox {
                 AlgorithmType.BIDIRECTIONAL_BFS
         );
 
+        SearchResult bfsBaseline = results.get(AlgorithmType.BFS);
         for (AlgorithmType type : orderedTypes) {
             SearchResult result = results.get(type);
             if (result != null) {
-                // Add to table
-                tableData.add(new ComparisonMetricRow(type, result));
+                tableData.add(new ComparisonMetricRow(type, result, bfsBaseline));
+                String label = switch (type) {
+                    case BFS -> "BFS";
+                    case DFS -> "DFS";
+                    case ASTAR -> "A*";
+                    case DIJKSTRA -> "Dijkstra";
+                    case GREEDY_BEST_FIRST -> "Greedy";
+                    case BIDIRECTIONAL_BFS -> "Bi-BFS";
+                };
 
-                // Add to Explored Chart
-                XYChart.Data<String, Number> exploredPoint = new XYChart.Data<>(type.name(), result.exploredCount());
+                XYChart.Data<String, Number> exploredPoint = new XYChart.Data<>(label, result.exploredCount());
                 exploredSeries.getData().add(exploredPoint);
                 applyBarColor(exploredPoint, getAlgorithmColor(type));
 
-                // Add to Duration Chart
-                XYChart.Data<String, Number> durationPoint = new XYChart.Data<>(type.name(), result.getDurationMillis());
+                XYChart.Data<String, Number> durationPoint = new XYChart.Data<>(label, result.getDurationMillis());
                 durationSeries.getData().add(durationPoint);
                 applyBarColor(durationPoint, getAlgorithmColor(type));
             }
@@ -179,31 +184,43 @@ public class ComparisonChartView extends VBox {
     public static TableView<ComparisonMetricRow> createMetricsTable() {
         TableView<ComparisonMetricRow> table = new TableView<>();
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setFixedCellSize(26);
         table.getStyleClass().add("comparison-table");
+        table.setPlaceholder(new Label("Select Compare all 6 in the maze view to compare the current maze."));
 
         TableColumn<ComparisonMetricRow, String> algoCol = new TableColumn<>("ALGORITHM");
         algoCol.setCellValueFactory(new PropertyValueFactory<>("algorithmName"));
-        algoCol.setPrefWidth(180);
+        algoCol.setMinWidth(145);
+        algoCol.setPrefWidth(158);
 
         TableColumn<ComparisonMetricRow, String> statusCol = new TableColumn<>("STATUS");
         statusCol.setCellValueFactory(new PropertyValueFactory<>("status"));
-        statusCol.setPrefWidth(90);
+        statusCol.setMinWidth(64);
 
         TableColumn<ComparisonMetricRow, Integer> pathCol = new TableColumn<>("PATH LENGTH");
-        pathCol.setCellValueFactory(new PropertyValueFactory<>("pathLength"));
-        pathCol.setPrefWidth(110);
+        pathCol.setCellValueFactory(data -> {
+            ComparisonMetricRow row = data.getValue();
+            return new ReadOnlyObjectWrapper<>("SOLVED".equals(row.getStatus()) ? row.getPathLength() : null);
+        });
+        pathCol.setCellFactory(col -> moveCountCell(false));
+        pathCol.setMinWidth(88);
 
-        TableColumn<ComparisonMetricRow, Integer> exploredCol = new TableColumn<>("EXPLORED COUNT");
+        TableColumn<ComparisonMetricRow, Integer> deltaCol = new TableColumn<>("VS BFS");
+        deltaCol.setCellValueFactory(new PropertyValueFactory<>("movesVsBfs"));
+        deltaCol.setCellFactory(col -> moveCountCell(true));
+        deltaCol.setMinWidth(55);
+
+        TableColumn<ComparisonMetricRow, Integer> exploredCol = new TableColumn<>("EXPLORED");
         exploredCol.setCellValueFactory(new PropertyValueFactory<>("exploredCount"));
-        exploredCol.setPrefWidth(130);
+        exploredCol.setMinWidth(70);
 
-        TableColumn<ComparisonMetricRow, Integer> frontierCol = new TableColumn<>("FRONTIER COUNT");
+        TableColumn<ComparisonMetricRow, Integer> frontierCol = new TableColumn<>("QUEUED");
         frontierCol.setCellValueFactory(new PropertyValueFactory<>("frontierCount"));
-        frontierCol.setPrefWidth(130);
+        frontierCol.setMinWidth(58);
 
-        TableColumn<ComparisonMetricRow, String> durCol = new TableColumn<>("DURATION");
+        TableColumn<ComparisonMetricRow, String> durCol = new TableColumn<>("TIME");
         durCol.setCellValueFactory(new PropertyValueFactory<>("formattedDuration"));
-        durCol.setPrefWidth(110);
+        durCol.setMinWidth(73);
 
         // Highlight status cells
         statusCol.setCellFactory(col -> new TableCell<>() {
@@ -225,13 +242,30 @@ public class ComparisonChartView extends VBox {
         });
 
         table.getColumns().add(algoCol);
-        table.getColumns().add(statusCol);
         table.getColumns().add(pathCol);
+        table.getColumns().add(deltaCol);
         table.getColumns().add(exploredCol);
+        table.getColumns().add(statusCol);
         table.getColumns().add(frontierCol);
         table.getColumns().add(durCol);
 
         return table;
+    }
+
+    private static TableCell<ComparisonMetricRow, Integer> moveCountCell(boolean showPlus) {
+        return new TableCell<>() {
+            @Override
+            protected void updateItem(Integer item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setText(null);
+                } else if (item == null) {
+                    setText("\u2014");
+                } else {
+                    setText(showPlus && item > 0 ? "+" + item : item.toString());
+                }
+            }
+        };
     }
 
     private static VBox wrapInCard(String title, javafx.scene.Node content) {
