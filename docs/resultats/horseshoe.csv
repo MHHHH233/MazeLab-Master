@@ -1,0 +1,7 @@
+Algorithm,Path_Found,Explored_Nodes,Frontier_Nodes,Path_Length,Execution_Duration_Ms
+BFS,true,792,796,44,0.6014
+DFS,true,465,722,284,0.4663
+ASTAR,true,192,269,44,0.5227
+DIJKSTRA,true,792,796,44,2.4615
+GREEDY_BEST_FIRST,true,144,192,44,1.1363
+BIDIRECTIONAL_BFS,true,519,565,44,0.4718

@@ -11,6 +11,7 @@ MazeLab is a Java 17 and JavaFX desktop lab for classical graph search. It gener
 5. [Background work, replay, and rendering](#5-background-work-replay-and-rendering)
 6. [SQLite and file formats](#6-sqlite-and-file-formats)
 7. [Tests and verification](#7-tests-and-verification)
+8. [Dossier du projet en français](#8-dossier-du-projet-en-français)
 
 ## 1. Run MazeLab and try a comparison
 
@@ -249,7 +250,7 @@ Durations use a decimal point in the CSV. Always read `Path_Found` before interp
 
 ## 7. Tests and verification
 
-Run `.\mvnw.cmd test` from the project directory. The [test sources](src/test/java/com/mazelab) cover the model, generator reproducibility, search correctness, event order, replay, JavaFX wiring, persistence, file round trips, and end-to-end scenarios.
+Run `mvn test` from the project directory. The [test sources](src/test/java/com/mazelab) cover the model, generator reproducibility, search correctness, event order, replay, JavaFX wiring, persistence, file round trips, and end-to-end scenarios.
 
 - [Tier5SolverBoundaryAndOptimalityTest](src/test/java/com/mazelab/solver/Tier5SolverBoundaryAndOptimalityTest.java) checks reachable and unreachable cases, route validity, and length parity against BFS.
 - [MazeLabE2ETest](src/test/java/com/mazelab/e2e/MazeLabE2ETest.java) includes a Taguchi `L9` matrix varying dimensions, seed, solver, and start/goal placement.
@@ -257,3 +258,72 @@ Run `.\mvnw.cmd test` from the project directory. The [test sources](src/test/ja
 - [ComparisonDashboardTest](src/test/java/com/mazelab/view/ComparisonDashboardTest.java) checks the first columns, chart data, and how successful, failed, and missing baseline results are displayed.
 
 JavaFX tests bootstrap the toolkit through `JavaFxTestSupport`. The pure engine tests can exercise the same solvers without launching the desktop app.
+
+## 8. Dossier du projet en français
+
+La [vidéo de démonstration sous-titrée en français](docs/demonstration-mazelab.mp4) montre le fonctionnement de l'application, les comparaisons et un cas sans chemin.
+
+### 1. Formulation du problème
+
+À partir d'un labyrinthe, d'une case de départ **S** et d'une case d'arrivée **G**, trouver un chemin qui respecte les murs. Pour un chemin optimal, minimiser le nombre de déplacements. Si **G** est inaccessible, afficher **No path**.
+
+### 2. Description du problème
+
+L'utilisateur génère ou modifie une grille, choisit un algorithme, puis lance la recherche. MazeLab affiche les cases explorées et le trajet obtenu. Cela permet de distinguer deux questions. Combien de cases l'algorithme a-t-il dû examiner ? Combien de mouvements le trajet final demande-t-il ?
+
+### 3. Modélisation en graphe
+
+Une case libre est un sommet `(ligne, colonne)`. Deux cases libres qui se touchent horizontalement ou verticalement sont reliées par une arête non orientée de coût 1. Il peut y avoir des cycles. L'état initial est **S**, le test de but est `case == G` et les parents mémorisés servent à reconstruire le chemin. Exemple sur cinq cases libres consécutives.
+
+```text
+S — a — b — c — G
+```
+
+Le chemin contient cinq sommets et coûte quatre déplacements. Un mur supprime la connexion entre les cases qu'il sépare.
+
+### 4. Choix des algorithmes
+
+| Algorithme | Raison du choix |
+| --- | --- |
+| **BFS** | Fournit la référence du plus court chemin. Il explore par distance croissante quand chaque déplacement coûte 1. |
+| **DFS** | Montre l'effet d'une pile et de l'ordre des voisins. Il peut examiner moins de cases tout en trouvant un trajet plus long. |
+| **A\*** | Évalue `g + h`. `g` est le coût déjà parcouru et `h` la distance de Manhattan. Cette estimation guide l'exploration et conserve la garantie du plus court chemin sur cette grille. |
+| **Dijkstra** | Offre une référence fondée sur le coût `g` seul. Sur la grille à coût uniforme, sa longueur minimale est la même que celle de BFS. |
+| **Greedy Best-First** | Isole l'effet de l'heuristique `h`. Elle oriente la recherche vers le but et peut donner un trajet plus long. |
+| **BFS bidirectionnel** | Teste une recherche depuis les deux extrémités. Elle conserve la distance minimale sur cette grille et peut réduire l'exploration. |
+
+### 5. Architecture et technologies
+
+Le moteur en **Java 17** utilise les tableaux, les files et les piles du langage pour représenter le graphe et l'explorer indépendamment de l'interface. **JavaFX** fournit la fenêtre, le dessin du labyrinthe et les contrôles de relecture. Un calcul en arrière-plan produit un `SearchResult` et une suite de `SearchEvent` que l'interface rejoue. **Maven** gère les dépendances, la compilation et les tests. **SQLite** conserve les labyrinthes et les exécutions dans un fichier local. Les composants et les références au code figurent dans la [section architecture](#2-java-architecture-and-data-model).
+
+### 6. Implémentation et simulation
+
+Lancer `mvn javafx:run` depuis le dossier du projet. Ouvrir **Build → Horseshoe**, choisir **BFS**, puis cliquer sur **Run search**. **Step** avance d'un événement et **Timeline** permet de revenir au début de l'exploration. À la fin, le trajet apparaît en orange. Pour vérifier le cas sans solution, charger **Open Arena**, puis utiliser **Studio → Wall** pour fermer les deux passages à côté du départ en haut à gauche. Relancer BFS et vérifier **No path**.
+
+### 7. Optimisation et comparaison
+
+Comparer les six recherches avec **Compare all 6** sur deux scénarios intégrés de 31 × 31, **Horseshoe** et **Open Arena**. Dans chaque scénario, tous les algorithmes reçoivent la même grille et les mêmes positions de départ et d'arrivée. Le nombre de cases explorées mesure l'effort de recherche, tandis que la longueur mesure la qualité du chemin. A* et le BFS bidirectionnel sont les deux méthodes évaluées pour réduire l'exploration tout en conservant la longueur optimale. Le temps de calcul dans le CSV correspond à une exécution par algorithme et dépend de la machine et de l'échauffement de la JVM.
+
+### 8. Résultats mesurés
+
+| Algorithme | Horseshoe, pas | Horseshoe, cases explorées | Open Arena, pas | Open Arena, cases explorées |
+| --- | ---: | ---: | ---: | ---: |
+| BFS | 44 | 792 | 56 | 841 |
+| DFS | 284 | 465 | 448 | 449 |
+| A* | 44 | 192 | 56 | 57 |
+| Dijkstra | 44 | 792 | 56 | 841 |
+| Greedy Best-First | 44 | 144 | 56 | 57 |
+| BFS bidirectionnel | 44 | 519 | 56 | 784 |
+
+Ces chiffres proviennent du tableau de bord. Les exports contiennent aussi les ajouts à la frontière et les durées brutes. [Export Horseshoe](docs/resultats/horseshoe.csv) · [Export Open Arena](docs/resultats/open-arena.csv)
+
+### 9. Interprétation des résultats
+
+- **A\*** atteint les mêmes longueurs que BFS. Il examine environ **76 %** de cases en moins dans Horseshoe et **93 %** de moins dans Open Arena.
+- Sur Horseshoe, **DFS** examine 465 cases, mais son trajet compte 284 pas, soit **240 de plus** que BFS. Le compteur d'exploration et la qualité du chemin répondent à deux questions différentes.
+- **Greedy** obtient ici un chemin optimal sur les deux scénarios. Sa priorité dépend seulement de la distance estimée, ce qui lui permet aussi de choisir un détour plus long sur d'autres grilles.
+- Le **BFS bidirectionnel** réduit davantage l'exploration sur Horseshoe que sur Open Arena. Le gain varie avec la forme du labyrinthe et la progression des deux recherches.
+
+### 10. Discussion et perspectives
+
+MazeLab modélise des déplacements de coût uniforme sur une grille fixe à quatre directions. Pour étudier l'effet du relief ou du trafic, on pourrait introduire des coûts positifs différents selon les cases et comparer Dijkstra avec A* muni d'une heuristique adaptée. Pour comparer les durées, on pourrait répéter chaque exécution après échauffement, faire varier l'ordre des algorithmes et publier la médiane.

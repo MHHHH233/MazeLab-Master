@@ -14,6 +14,8 @@
 
 ---
 
+[Vidéo de démonstration](docs/demonstration-mazelab.mp4) · [Dossier du projet et résultats mesurés](PROJECT_TECHNICAL_MANUAL.md#8-dossier-du-projet-en-français)
+
 ## Table of Contents
 
 1. [Executive Summary](#executive-summary)
@@ -61,11 +63,11 @@
 
 - **SQLite Database Persistence (JDBC)**: Embedded SQLite database engine (`data/mazelab.db`) with zero-configuration schema initialization. Automatically records every search execution into `execution_logs`, provides a dedicated full-screen `DATABASE TELEMETRY` table view, and enables saving/loading custom mazes to `saved_mazes` repository with SQL aggregate analytics (`COUNT`, `AVG`, `MIN`).
 - **System File I/O Suite**: Direct disk filesystem integration via `SystemFileManager`: save and load custom mazes as `.maze` / `.txt` files, export high-resolution `.png` canvas snapshots via `javafx-swing` / `ImageIO`, and export multi-algorithm comparison telemetry to standard `.csv` files.
-- **Refined 4-Tab Command Center UI/UX**: Streamlined sidebar eliminating vertical clutter by organizing controls into 4 dedicated workflow tabs: `BUILD` (generation & scenarios), `SOLVE` (algorithms & playback), `STUDIO` (canvas brushes & pin relocation), and `STORAGE` (SQLite DB & File System), complemented by an always-visible sticky Execution Metrics HUD and compact inline visual legend.
+- **Refined 4-Tab Command Center UI/UX**: Streamlined sidebar eliminating vertical clutter by organizing controls into 4 dedicated workflow tabs: `BUILD` (generation & scenarios), `SOLVE` (algorithm explanations), `STUDIO` (canvas brushes & pin relocation), and `STORAGE` (SQLite DB & File System), complemented by an always-visible sticky Execution Metrics HUD and compact inline visual legend.
 - **Interactive Canvas Sandbox**: Click and drag on the live canvas to draw walls, carve open passages, or dynamically reposition the Start and Goal pins in real time.
 - **Multiple Generation Algorithms**: Randomized DFS (deep winding paths), Kruskal's Algorithm (MST with high branching), Prim's Algorithm (radial growth), and Recursive Division (geometric chambers and avenues).
 - **Braided Mazes & Loop Expansion**: Dead-end elimination tool creating alternative cycles for testing non-tree topologies.
-- **Pedagogical Presets**: Pre-built benchmark scenarios including "The Horseshoe Trap" (local minima test for greedy searches), "Open Arena", and "Bottleneck Chokepoints".
+- **Pedagogical Presets**: Built-in benchmark scenarios include Horseshoe and Open Arena.
 - **Precision Timeline Scrubber**: Drag-and-seek timeline slider to inspect exact step-by-step frontier states and backtracking events.
 - **Radar Heatmap Overlay**: Topological exploration gradient coloring cells by discovery order (Deep Violet $\to$ Electric Cyan $\to$ Mint Green $\to$ Golden Amber).
 - **ASCII & JSON Serialization**: One-click export of custom maze layouts to clipboard and file formats.
@@ -390,36 +392,11 @@ Maven writes `target/mazelab-1.0.0-SNAPSHOT.jar`. Use `mvn javafx:run` to launch
 
 ## Comparison Dashboard & Benchmarking
 
-MazeLab features an automated, fair multi-algorithm benchmarking suite accessible via the **Comparison Dashboard** tab:
-
-```
-+=============================================================================+
-|                      COMPARISON DASHBOARD VIEW                              |
-+=============================================================================+
-| [Benchmark All Algorithms Button]                                           |
-|                                                                             |
-| +-------------------------------------------------------------------------+ |
-| | ALGORITHM BENCHMARK SUMMARY TABLE                                       | |
-| | Algorithm | Status | Explored Cells | Frontier Cells | Path | Time (ms) | |
-| |-----------|--------|----------------|----------------|------|-----------| |
-| | BFS       | SOLVED | 412            | 14             | 60   | 0.385 ms  | |
-| | DFS       | SOLVED | 188            | 9              | 84   | 0.142 ms  | |
-| | A* SEARCH | SOLVED | 146            | 18             | 60   | 0.298 ms  | |
-| +-------------------------------------------------------------------------+ |
-|                                                                             |
-| +-----------------------------------+ +-----------------------------------+ |
-| | EXPLORED CELLS (LOWER IS BETTER)  | | EXECUTION DURATION (MILLISECONDS) | |
-| | BFS   [====================] 412  | | BFS   [===========] 0.385 ms      | |
-| | DFS   [=========] 188             | | DFS   [====] 0.142 ms             | |
-| | A*    [=======] 146               | | A*    [========] 0.298 ms         | |
-| +-----------------------------------+ +-----------------------------------+ |
-+=============================================================================+
-```
+Choose **Compare all 6** above the maze to run the six algorithms on the same grid and endpoints. The dashboard shows path length, the difference from the BFS baseline, explored cells, and elapsed time. Expand **Single-run timing** to see the timing plot.
 
 ### Fair Comparison Guarantee
-- When the user triggers "Benchmark All", the engine clones or shares the exact identical immutable `Maze` snapshot.
-- BFS, DFS, and A* execute consecutively on identical start $(1, 1)$ and goal $(R-2, C-2)$ coordinates.
-- Results populate a tabular `TableView` and dynamically render side-by-side JavaFX `BarChart`s visualizing **Explored Cells** and **Monotonic Execution Duration (ms)**.
+
+All six solvers use the same immutable `Maze` snapshot and start and goal positions. The results from Horseshoe and Open Arena illustrate how path length and search effort can vary independently. [Measured results and interpretation](PROJECT_TECHNICAL_MANUAL.md#8-résultats-mesurés)
 
 ---
 
@@ -571,7 +548,7 @@ MazeLab contains an extensive automated test suite comprising **367 tests across
 TEST EXECUTION SUMMARY
 -------------------------------------------------------------------------------
 Total Test Classes:           33
-Total Test Executions:        365
+Total Test Executions:        367
 Failures:                     0
 Errors:                       0
 Skipped:                      0
