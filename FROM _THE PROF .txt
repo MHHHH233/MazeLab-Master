@@ -1,0 +1,52 @@
+1. Objectif du projet :
+-Le projet consiste à choisir un problème concret et à proposer une solution basée sur un ou plusieurs algorithmes étudiés dans le module.
+-Les algorithmes concernés sont :
+Algorithmes de recherche.
+Algorithmes logiques et symboliques.
+Algorithmes heuristiques et métaheuristiques.
+
+2. Étapes de réalisation du projet :
+-Le travail doit suivre les étapes suivantes :
+1. Formulation du problème
+2. Description du problème
+3. Modélisation et représentation (graphe ou arbre)
+4. Présentation des algorithmes choisis
+5. Architecture globale de la solution
+6. Implémentation et simulation
+7. Optimisation et comparaison
+8. Présentation des résultats
+9. Interprétation des résultats
+10. Discussion et perspectives
+- Livrables attendus
+Une vidéo présentant une démonstration du fonctionnement du projet.
+Une démonstration en direct lors de la présentation orale.
+Une présentation orale du travail réalisé.
+- Important : Le projet doit mettre en évidence la compréhension et l'application des algorithmes d'IA étudiés en cours. Une attention particulière sera accordée à la modélisation du problème, à la justification des algorithmes choisis et à l'interprétation des résultats.
+
+3. Exemples de projets proposés
+Résolution automatique d'un labyrinthe.
+Résolution automatique du jeu 8-puzzle.
+Navigation d'un robot dans un environnement contenant des obstacles.
+Jeu de recherche de mots dans une grille.
+Système expert de diagnostic de pannes informatiques.
+Système intelligent d'orientation universitaire.
+Système de recommandation de formations.
+Assistant intelligent de choix d'un ordinateur.
+Résolution automatique d'un Sudoku.
+Système expert d'aide au diagnostic de problèmes réseau.
+Optimisation d'un itinéraire de livraison.
+Planification d'un emploi du temps universitaire.
+Résolution du problème des N-Reines.
+Optimisation d'un parcours touristique.
+Optimisation de la durée des feux de circulation.
+Reconstruction d'une image à l'aide d'un algorithme génétique.
+...
+- Outils et technologies :
+Le choix des langages de programmation, environnements de développement, bibliothèques et outils est libre, à condition qu'ils soient adaptés au problème étudié.
+Les outils et technologies utilisés doivent être justifiés.
+L'utilisation de Python est recommandée, mais non obligatoire.
+
+4.Date des présentations
+Les présentations des projets auront lieu durant la semaine du lundi 07 décembre 2026.
+
+Bon courage à toutes et à tous !
