@@ -6,10 +6,18 @@ MazeLab is a Java 17 and JavaFX desktop lab for classical graph search. It gener
 
 1. [Run MazeLab and try a comparison](#1-run-mazelab-and-try-a-comparison)
 2. [Java architecture and data model](#2-java-architecture-and-data-model)
+   - [From startup to a button click](#from-startup-to-a-button-click)
 3. [Maze generation](#3-maze-generation)
 4. [The six search algorithms](#4-the-six-search-algorithms)
+   - [Read the BFS Java code](#read-the-bfs-java-code)
 5. [Background work, replay, and rendering](#5-background-work-replay-and-rendering)
 6. [SQLite and file formats](#6-sqlite-and-file-formats)
+   - [Database and DAOs](#database-and-daos)
+   - [Open the database and inspect its rows](#open-the-database-and-inspect-its-rows)
+   - [CRUD in the current application](#crud-in-the-current-application)
+   - [Walk through the JDBC code](#walk-through-the-jdbc-code)
+   - [Java presentation questions](#java-presentation-questions)
+   - [Present the Java and AI flows](#present-the-java-and-ai-flows)
 7. [Tests and verification](#7-tests-and-verification)
 8. [Dossier du projet en français](#8-dossier-du-projet-en-français)
 
@@ -68,12 +76,26 @@ JavaFX controls (FXML + CSS)
 | Component | Responsibility |
 | --- | --- |
 | [Main.java](src/main/java/com/mazelab/Main.java) | Loads FXML and CSS, creates the scene, and sets the stage size |
-| [MainController.java](src/main/java/com/mazelab/controller/MainController.java) | Wires controls and manages the active maze, run, and comparison |
+| [MainController.java](src/main/java/com/mazelab/controller/MainController.java) | Wires controls and coordinates the active maze, storage, runs, and comparisons |
+| [MazeSolverTask.java](src/main/java/com/mazelab/service/MazeSolverTask.java) and [ComparisonBenchmarkTask.java](src/main/java/com/mazelab/service/ComparisonBenchmarkTask.java) | Run one solver or all six on a worker thread |
 | [Maze.java](src/main/java/com/mazelab/model/Maze.java) | Stores the grid and endpoint positions, validates its shape, and provides snapshots for edits |
 | [MazeGenerator.java](src/main/java/com/mazelab/generator/MazeGenerator.java) and [MazeSolver.java](src/main/java/com/mazelab/solver/MazeSolver.java) | Define the generator and solver interfaces |
 | [SearchResult.java](src/main/java/com/mazelab/solver/SearchResult.java) and [SearchEvent.java](src/main/java/com/mazelab/event/SearchEvent.java) | Carry a search outcome and its ordered trace |
 | [PlaybackController.java](src/main/java/com/mazelab/controller/PlaybackController.java) and [MazeCanvas.java](src/main/java/com/mazelab/view/MazeCanvas.java) | Replay the trace and draw the maze, explored cells, frontier, and solution |
 | [ComparisonChartView.java](src/main/java/com/mazelab/view/ComparisonChartView.java) | Builds comparison rows and charts from the results |
+| [MazeDao.java](src/main/java/com/mazelab/db/MazeDao.java), [ExecutionLogDao.java](src/main/java/com/mazelab/db/ExecutionLogDao.java), and [DatabaseManager.java](src/main/java/com/mazelab/db/DatabaseManager.java) | Translate Java objects into database operations, manage connections, and initialize the schema |
+
+### From startup to a button click
+
+1. `Main.main` calls JavaFX's `Application.launch(args)`. JavaFX starts its runtime and calls MazeLab's override of `start(Stage)`. The stage is the application window. The scene holds the tree of controls shown inside it.
+2. `Main.start` finds `main-view.fxml` on the classpath. `FXMLLoader.load()` builds the controls, creates the controller named by `fx:controller`, injects fields such as `btnSaveToDb` by matching `fx:id` with `@FXML` fields, and calls `initialize()`. `Main` then creates the scene, applies the stylesheet, and shows the stage.
+3. `initialize()` configures the canvas, playback, dashboard, and controls. `setupStorageTab()` registers handlers such as the one below and reads the saved-maze list. The generated default maze becomes the active `Maze` in memory.
+
+```java
+btnSaveToDb.setOnAction(e -> onSaveToDbClicked());
+```
+
+`setOnAction` is a JavaFX API. The lambda `e -> onSaveToDbClicked()` is Java syntax for the handler JavaFX calls later with an action event `e`. `onSaveToDbClicked()` is a MazeLab method. It reads the form, calls the DAO, and updates the visible status. Searches follow the same event model. Their handler selects a `MazeSolver` implementation, passes it and a maze snapshot to a task, then consumes the result in the task's completion handler. The solvers can also run directly in tests through the same interface. [Main.java](src/main/java/com/mazelab/Main.java) · [main-view.fxml](src/main/resources/com/mazelab/view/main-view.fxml) · [MainController.java](src/main/java/com/mazelab/controller/MainController.java)
 
 ### Quick definitions with examples
 
@@ -150,6 +172,27 @@ while the queue has entries:
 report No path if the queue empties
 ```
 
+### Read the BFS Java code
+
+This excerpt from [BreadthFirstSearch.java](src/main/java/com/mazelab/solver/BreadthFirstSearch.java) is the step that discovers a new neighbor inside the loop over directions.
+
+```java
+Position next = current.translate(dir.getDeltaRow(), dir.getDeltaCol());
+if (maze.isInBounds(next) && maze.isOpen(next)) {
+    if (!visited[next.row()][next.col()]) {
+        visited[next.row()][next.col()] = true;
+        parent[next.row()][next.col()] = current;
+        queue.add(next);
+        frontierCount++;
+        events.add(SearchEvent.frontierAdded(stepIndex++, next));
+    }
+}
+```
+
+- **MazeLab methods and state.** `translate` computes a neighboring position. `isInBounds` and `isOpen` check whether the move is legal. `visited` is set when the cell enters the queue so two already discovered cells cannot both enqueue it. `parent` records the first route to that cell. `SearchEvent.frontierAdded` creates the event that the replay will apply later.
+- **Java library and language features.** `Queue<Position>` declares the operations the algorithm needs, and `new ArrayDeque<>()` supplies the implementation. `queue.add(next)` adds at the tail and `queue.poll()` takes from the head. `row()` and `col()` are accessors Java generates for the `Position` record. `stepIndex++` passes the current step index and then advances it.
+- **Result construction.** Each removal from the queue increments `exploredCount`. When the goal is removed, the solver follows `parent` from goal to start, then calls the library method `Collections.reverse(path)` to put the route in travel order. When the queue runs out, the solver returns an unsuccessful `SearchResult` with an empty path. The controller uses that same result for metrics, telemetry, and replay.
+
 ### Depth-First Search
 
 DFS explores the most recently pushed branch first. It backtracks through the stack when a branch has no new neighbors. Its route depends on neighbor order, so the first path to the goal can be longer on a maze with loops. In a perfect maze, all successful solvers return the same unique route. They can explore very different numbers of cells along the way.
@@ -217,14 +260,118 @@ The [FXML](src/main/resources/com/mazelab/view/main-view.fxml) defines the contr
 
 ### Database and DAOs
 
-[DatabaseManager](src/main/java/com/mazelab/db/DatabaseManager.java) initializes the SQLite tables in `data/mazelab.db` relative to the launch directory. Its test configuration can use a named in-memory database with shared caching. A keeper connection holds the database open while different DAO connections operate on it.
+**JDBC** stands for Java Database Connectivity. It is the standard Java API in `java.sql` for opening connections, sending SQL, and reading results. **SQLite** is the embedded database engine that executes the SQL and stores rows in a local file. **The Xerial SQLite JDBC driver** connects these two pieces. Maven declares it as `org.xerial:sqlite-jdbc:3.45.1.0` in [pom.xml](pom.xml).
 
-| Table | Stored data and access |
+**DAO** stands for Data Access Object. It is a design pattern. In MazeLab a DAO is a regular Java class that gives callers methods such as `saveMaze(...)` or `getRecentLogs(...)`. It owns the SQL, binds method arguments to SQL parameters, and converts returned rows into Java values. Keeping that work in the DAO lets the controller focus on the selected row, UI state, and messages.
+
+```text
+Storage or Telemetry control
+        |
+MainController
+        |
+MazeDao or ExecutionLogDao
+        |
+DatabaseManager.getConnection()
+        |
+java.sql API + Xerial SQLite driver
+        |
+SQLite file (data/mazelab.db)
+```
+
+| Class | Role |
 | --- | --- |
-| `saved_mazes` | Name, dimensions, seed, generator, endpoint coordinates, ASCII layout, and creation time. [MazeDao](src/main/java/com/mazelab/db/MazeDao.java) saves, lists, reconstructs, and deletes layouts. |
-| `execution_logs` | Algorithm, dimensions, seed, path-found flag, exploration and frontier counters, path length, durations, and timestamp. [ExecutionLogDao](src/main/java/com/mazelab/db/ExecutionLogDao.java) records runs, returns recent rows, and aggregates counts, successful runs, averages, and minimum path length by algorithm. |
+| [DatabaseManager](src/main/java/com/mazelab/db/DatabaseManager.java) | Sets the JDBC URL, creates the parent directory and tables, and supplies connections. Its default singleton is shared by both DAOs. Each operation opens its own connection. |
+| [MazeDao](src/main/java/com/mazelab/db/MazeDao.java) | Reads and writes `saved_mazes`. It uses [MazeSerialization](src/main/java/com/mazelab/model/MazeSerialization.java) to translate between a maze and its stored ASCII grid. |
+| [ExecutionLogDao](src/main/java/com/mazelab/db/ExecutionLogDao.java) | Reads and writes `execution_logs`. It takes a `SearchResult`, a maze, and a seed when recording a run, and can group past runs by algorithm. |
+| [SavedMazeRecord](src/main/java/com/mazelab/db/SavedMazeRecord.java), [ExecutionLogRecord](src/main/java/com/mazelab/db/ExecutionLogRecord.java), and [AlgorithmStats](src/main/java/com/mazelab/db/AlgorithmStats.java) | Carry a saved maze row, a run row, and a group of SQL aggregates respectively. Java generates record accessors such as `id()` and `name()`. |
 
-The schema is initialized with `CREATE TABLE IF NOT EXISTS`. The historical aggregate query includes failed runs in its minimum path length, so a minimum of zero can indicate a failure. Use the per-run success flag to distinguish that case from a valid zero-move result.
+`DatabaseManager` opens `jdbc:sqlite:data/mazelab.db` by calling `DriverManager.getConnection(jdbcUrl)`. The database path is relative to the application's working directory. The manager runs two `CREATE TABLE IF NOT EXISTS` statements so a first launch can create the tables and later launches can open them with the existing data. The DAOs also have constructors that accept a `DatabaseManager`. Persistence tests use those constructors to pass a fresh, named in-memory database. A keeper connection holds it open while individual DAO operations open and close their connections.
+
+| Table | Stored data |
+| --- | --- |
+| `saved_mazes` | Name, dimensions, seed, generator label, start and goal coordinates, ASCII layout, and creation time. The ASCII grid preserves manual edits. |
+| `execution_logs` | Algorithm label, maze dimensions and seed, path-found flag, exploration and frontier counters, path length, elapsed nanoseconds and milliseconds, and execution time. |
+
+Each table has its own `INTEGER PRIMARY KEY AUTOINCREMENT` and a timestamp with `DEFAULT CURRENT_TIMESTAMP`. A saved maze is selected by ID, so two rows can have the same name. Execution logs have no foreign key to saved mazes and can record searches on layouts that were never saved. The full path and replay events live in `SearchResult` during the session, while the log persists summary metrics.
+
+### Open the database and inspect its rows
+
+`data/mazelab.db` is a binary SQLite file. Open [DB.sql](DB.sql) in your code editor to read the two `CREATE TABLE` statements. To see the saved data, open the existing `data/mazelab.db` in a SQLite database viewer and run the `SELECT` statements from the bottom of `DB.sql`. They list saved mazes, show the latest saved layout, and display the latest ten algorithm runs. In MazeLab you can also see maze records in **Storage** and run records in **Database Telemetry**.
+
+### CRUD in the current application
+
+| Operation | Saved mazes | Execution logs |
+| --- | --- | --- |
+| **Create** | `saveMaze` uses `INSERT` and returns the generated row ID. **Storage → Save** creates a new row. | `logExecution` uses `INSERT` for each accepted run result. A completed comparison normally writes six rows. |
+| **Read** | `getAllSavedMazes` lists rows newest ID first. `getRecordById` reads one complete row. **Load Maze** calls `getMazeById` to rebuild the selected layout. | `getRecentLogs` reads the latest rows. The **Database Telemetry** table asks for up to 100. `getAggregatedStats` is a DAO method for historical summaries. |
+| **Update** | No database update is implemented. Editing a loaded maze changes the active object, and saving it creates a new row. | There is no method to edit an existing run. |
+| **Delete** | **Delete** calls `deleteMaze(id)` for the selected row. `deleteAll()` is a separate DAO method for clearing the saved-maze table. | **Clear Log History** calls `clearLogs()` for the whole log table. |
+
+Saved mazes implement Create, Read, and Delete. Full CRUD would require an operation that updates an existing row under the same ID and a UI action that invokes it. For example, a rename would change the `name` of the selected record using a parameterized SQL `UPDATE`.
+
+### Walk through the JDBC code
+
+#### Create a saved maze
+
+The controller checks for an active maze, uses the entered name or builds a default name, and passes the maze, seed, and generator label to `MazeDao.saveMaze`. The DAO calls `MazeSerialization.toAscii(maze)` to encode the grid as text. Its `INSERT` lists ten columns and ten `?` placeholders. This abbreviated excerpt shows the bindings at both ends and how the ID comes back.
+
+```java
+try (Connection conn = dbManager.getConnection();
+     PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+
+    ps.setString(1, name.trim().isEmpty() ? "Untitled Maze" : name.trim());
+    ps.setInt(2, maze.getRows());
+    // The full method binds columns, seed, generator, and endpoints at positions 3–9.
+    ps.setString(10, ascii);
+    ps.executeUpdate();
+
+    try (ResultSet rs = ps.getGeneratedKeys()) {
+        if (rs.next()) {
+            return rs.getLong(1);
+        }
+    }
+    return -1L;
+}
+```
+
+Parameters start at 1 and follow the order of the column list. `setString`, `setInt`, and `setLong` send typed values for the corresponding placeholders. The SQL and values are passed separately, so even a name containing an apostrophe is treated as data. `executeUpdate()` is JDBC's method for running writes such as `INSERT`, `UPDATE`, and `DELETE`. It returns the affected-row count. Here the DAO reads the generated ID with `getGeneratedKeys()` and `getLong(1)`, returning `-1L` if the driver supplies no key. The controller refreshes the saved-maze list and displays the returned ID. [MazeDao.java](src/main/java/com/mazelab/db/MazeDao.java)
+
+#### List, load, or delete by ID
+
+For the list, `getAllSavedMazes()` uses a plain JDBC `Statement` for its fixed `SELECT`. `executeQuery()` returns a `ResultSet`. The cursor starts before the first row, so `while (rs.next())` visits each row. MazeLab's `mapRecord(rs)` reads values by column name, creates the endpoint `Position` records, and returns a `SavedMazeRecord`. The controller puts these records in the JavaFX table.
+
+Loading uses a `PreparedStatement` for `SELECT ascii_layout FROM saved_mazes WHERE id = ?`. The controller takes the selected record's `id()`, and the DAO binds it with `ps.setLong(1, id)`. If the query has a row, `MazeSerialization.fromAscii(rs.getString("ascii_layout"))` reconstructs a `Maze`. The reader gets the grid and pins from the ASCII layout. The controller calls `setMaze` to redraw the maze and clear the old replay and comparison, then restores the seed from the selected row and updates the dimension fields. A missing ID returns Java's `Optional.empty()`, which the controller handles with a status message.
+
+Deletion uses the same ID binding with `DELETE FROM saved_mazes WHERE id = ?`. The DAO returns `ps.executeUpdate() > 0`, which indicates whether SQLite removed a row. The UI refreshes the list when the deletion succeeds. [MazeDao.java](src/main/java/com/mazelab/db/MazeDao.java) · [MainController.java](src/main/java/com/mazelab/controller/MainController.java)
+
+#### Close resources and handle errors
+
+`try (Connection …; PreparedStatement …)` is Java's try-with-resources syntax. It closes the statement and connection in reverse declaration order, including on early returns or exceptions. The inner resource block closes the `ResultSet` first. Both DAOs catch JDBC's checked `SQLException` and wrap it in a `RuntimeException` with operation context while keeping the original cause. The controller reports save, load, and delete errors through app status messages. Run-logging errors are written to standard error so the solver result can still be displayed.
+
+#### Log and interpret a search
+
+When a solver task completes and the controller accepts its result, `ExecutionLogDao.logExecution` uses a prepared `INSERT` to store the solver's algorithm, path-found flag, counters, path length, and durations together with the maze dimensions and seed. The controller writes the comparison rows one at a time, with independent inserts. Solver computation runs on a worker thread, while the normal UI storage handlers and completion callbacks call the DAOs synchronously. The recorded solver duration therefore excludes the database writes.
+
+`getAggregatedStats()` groups the rows by algorithm and uses SQLite's `COUNT(*)`, `SUM(CASE …)`, `AVG(...)`, and `MIN(...)`. The query includes failed runs in the minimum path length, so zero can mean a failure or a valid zero-move result. Check the per-run `path_found` flag to distinguish them. The comparison dashboard uses the current in-memory results for one layout and pair of endpoints. Historical aggregates can mix runs across different layouts and conditions. [ExecutionLogDao.java](src/main/java/com/mazelab/db/ExecutionLogDao.java)
+
+### Present the Java and AI flows
+
+1. **For Java**, save a maze with a recognizable name, restart from the same working directory, load the row, and delete it. Trace `btnSaveToDb` to `MainController.onSaveToDbClicked()`, then `MazeDao.saveMaze(...)`, `DatabaseManager.getConnection()`, and SQLite. Point to the generated ID and explain which three CRUD operations the UI implements.
+2. **For AI**, select **Horseshoe** and run **Compare all 6**. Show that all solvers receive the same maze and pins. Explain BFS's FIFO queue and how Greedy and A* choose their next cell. Use the path length and explored count to discuss the outcomes, then show the separate per-run records in **Database Telemetry**.
+
+### Java presentation questions
+
+**What does `Main.java` do?** It starts JavaFX with `launch(args)`. JavaFX calls `start(Stage)`, which loads the FXML with `FXMLLoader`, puts the controls in a `Scene`, applies the CSS, and shows the window. A `Stage` is the window and a `Scene` is the content inside it. [Main.java](src/main/java/com/mazelab/Main.java)
+
+**How does a button call Java code?** The FXML declares the Save button with `fx:id="btnSaveToDb"` and names `MainController` as its controller. The loader assigns the button to the matching `@FXML` field. In `initialize()`, the controller calls `setupStorageTab()`, which registers `btnSaveToDb.setOnAction(e -> onSaveToDbClicked());`. JavaFX runs that handler when the user clicks Save. [main-view.fxml](src/main/resources/com/mazelab/view/main-view.fxml) · [MainController.java](src/main/java/com/mazelab/controller/MainController.java)
+
+**Where does the front end meet the logic?** In `MainController`. For **Save**, the controller takes the maze and its name from the current app state, calls `MazeDao.saveMaze(...)`, then refreshes the table. For **Run search**, it hands the current maze and selected solver to `MazeSolverTask`. When the task returns a `SearchResult`, the controller updates the metrics, logs the run, and hands the events to playback. [MainController.java](src/main/java/com/mazelab/controller/MainController.java) · [MazeSolverTask.java](src/main/java/com/mazelab/service/MazeSolverTask.java)
+
+**How does Java connect to SQLite?** The DAO calls `DatabaseManager.getConnection()`. The manager uses `DriverManager.getConnection(jdbcUrl)` with `jdbc:sqlite:data/mazelab.db`. The SQLite JDBC driver opens that local file. When an operation finishes, Java's try-with-resources closes the JDBC statement and connection. [DatabaseManager.java](src/main/java/com/mazelab/db/DatabaseManager.java) · [MazeDao.java](src/main/java/com/mazelab/db/MazeDao.java)
+
+**When do you use `executeQuery()`, `executeUpdate()`, and `execute()`?** The DAO uses `executeQuery()` for `SELECT` and reads rows from the returned `ResultSet`. It uses `executeUpdate()` for `INSERT` and `DELETE`. That method returns the affected-row count, which `deleteMaze` checks to see whether it deleted anything. On startup the manager uses `Statement.execute()` for the two `CREATE TABLE` statements. [MazeDao.java](src/main/java/com/mazelab/db/MazeDao.java) · [DatabaseManager.java](src/main/java/com/mazelab/db/DatabaseManager.java)
+
+**Why use `PreparedStatement`?** It lets the DAO put a `?` in SQL and pass the value separately. For example, `ps.setLong(1, id)` binds the selected maze ID to the first placeholder in `DELETE FROM saved_mazes WHERE id = ?`. [MazeDao.java](src/main/java/com/mazelab/db/MazeDao.java)
 
 ### File formats and export
 
@@ -255,6 +402,8 @@ Run `mvn test` from the project directory. The [test sources](src/test/java/com/
 - [Tier5SolverBoundaryAndOptimalityTest](src/test/java/com/mazelab/solver/Tier5SolverBoundaryAndOptimalityTest.java) checks reachable and unreachable cases, route validity, and length parity against BFS.
 - [MazeLabE2ETest](src/test/java/com/mazelab/e2e/MazeLabE2ETest.java) includes a Taguchi `L9` matrix varying dimensions, seed, solver, and start/goal placement.
 - [MainControllerIntegrationTest](src/test/java/com/mazelab/controller/MainControllerIntegrationTest.java) exercises the real FXML controls, replacement of a maze during a search, correct no-path status, and timeline seeking.
+- [DatabasePersistenceTest](src/test/java/com/mazelab/db/DatabasePersistenceTest.java) checks schema setup, generated IDs, row mapping, listing and deletion, execution-log reads, aggregates, and clearing the log in an isolated SQLite database.
+- [MainControllerStorageIntegrationTest](src/test/java/com/mazelab/controller/MainControllerStorageIntegrationTest.java) saves and reloads through the DAO, applies the reloaded maze to the active controller, and verifies that solving writes execution history.
 - [ComparisonDashboardTest](src/test/java/com/mazelab/view/ComparisonDashboardTest.java) checks the first columns, chart data, and how successful, failed, and missing baseline results are displayed.
 
 JavaFX tests bootstrap the toolkit through `JavaFxTestSupport`. The pure engine tests can exercise the same solvers without launching the desktop app.
@@ -295,6 +444,8 @@ Le chemin contient cinq sommets et coûte quatre déplacements. Un mur supprime 
 ### 5. Architecture et technologies
 
 Le moteur en **Java 17** utilise les tableaux, les files et les piles du langage pour représenter le graphe et l'explorer indépendamment de l'interface. **JavaFX** fournit la fenêtre, le dessin du labyrinthe et les contrôles de relecture. Un calcul en arrière-plan produit un `SearchResult` et une suite de `SearchEvent` que l'interface rejoue. **Maven** gère les dépendances, la compilation et les tests. **SQLite** conserve les labyrinthes et les exécutions dans un fichier local. Les composants et les références au code figurent dans la [section architecture](#2-java-architecture-and-data-model).
+
+Lorsqu'on clique sur **Save**, `MainController` transmet le labyrinthe à `MazeDao`. Un **DAO** (*Data Access Object*, ou objet d'accès aux données) regroupe les requêtes SQL et convertit les résultats en objets Java. `DatabaseManager` ouvre la connexion **JDBC** et le pilote SQLite exécute la requête dans `data/mazelab.db`. `MazeDao` permet de créer, lire et supprimer un labyrinthe enregistré. Modifier un labyrinthe chargé puis l'enregistrer ajoute une nouvelle ligne. La mise à jour d'une ligne existante reste à implémenter pour obtenir les quatre opérations CRUD. `ExecutionLogDao` conserve séparément les mesures issues des recherches. Le [détail du code JDBC](#walk-through-the-jdbc-code) suit l'enregistrement jusqu'à l'identifiant retourné par SQLite.
 
 ### 6. Implémentation et simulation
 
